@@ -406,8 +406,10 @@ namespace Butterfly.UI
             popupLeft -= dt;
             if (legacyPopupGroup)
             {
-                bool showPopup = popupLeft > 0f && !PauseMenu.IsPaused;
-                legacyPopupGroup.alpha = Mathf.MoveTowards(legacyPopupGroup.alpha, showPopup ? 1f : 0f, 4f * uiDt);
+                // Gone fast once the "wasted" lose screen is up, so the two don't overlap.
+                bool lost = GameFlow.Instance != null && GameFlow.Instance.Current == GameFlow.State.Lost;
+                bool showPopup = popupLeft > 0f && !PauseMenu.IsPaused && !lost;
+                legacyPopupGroup.alpha = Mathf.MoveTowards(legacyPopupGroup.alpha, showPopup ? 1f : 0f, (lost ? 12f : 4f) * uiDt);
             }
         }
     }

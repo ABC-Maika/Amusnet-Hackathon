@@ -167,6 +167,8 @@ namespace Amusnet.World
 
         private void OnGUI()
         {
+            // Preview-scene hints only: the real game (which has a GameFlow) shows none.
+            if (GameFlow.Instance != null) return;
             string hint = phase switch
             {
                 Phase.Waiting => "Press R to start rain for this preview.",

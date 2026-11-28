@@ -223,6 +223,7 @@ public class GameHUD : MonoBehaviour
         UIAnim.SetShown(settingsScreen, false);
         UIAnim.SetShown(winScreen, state == GameFlow.State.Won);
         UIAnim.SetShown(loseScreen, state == GameFlow.State.Lost);
+        WastedEffect.Set(state == GameFlow.State.Lost);
     }
 
     void LateUpdate()

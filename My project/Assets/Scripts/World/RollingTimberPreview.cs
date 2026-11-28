@@ -29,6 +29,8 @@ namespace Amusnet.World
 
         private void OnGUI()
         {
+            // Preview-scene hints only: the real game (which has a GameFlow) shows none.
+            if (GameFlow.Instance != null) return;
             if (Released)
                 GUI.Box(new Rect(16, 94, Mathf.Min(460, Screen.width - 32), 28), "The goat knocked the timber loose!");
         }

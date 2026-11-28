@@ -277,27 +277,85 @@
     translate: -50% 12px;
 }
 
-.activity-prompt {
-    bottom: 96px;
+/* ---------- Lose screen: "wasted" banner across the middle, buttons come in late ---------- */
+
+.wasted-screen {
+    justify-content: center;
+    align-items: stretch;
 }
 
-.flock-task {
-    display: none;
-    bottom: 29px;
-    max-width: 78%;
-    font-size: 17px;
-    white-space: normal;
-    -unity-text-align: middle-center;
+.wasted-band {
+    height: 150px;
+    justify-content: center;
+    align-items: center;
+    background-color: rgba(0, 0, 0, 0.62);
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.5s;
+    transition-delay: 0.6s;
 }
 
-.flock-marker {
-    display: none;
-    position: absolute;
-    translate: -50% -50%;
-    padding: 6px 10px;
-    font-size: 15px;
+.wasted-title {
+    -unity-font: url("project://database/Assets/UI/Fonts/Inter-SemiBold.ttf");
+    font-size: 132px;
+    color: #C0281F;
+    -unity-text-outline-width: 2px;
+    -unity-text-outline-color: #1A0505;
     -unity-font-style: bold;
-    color: rgb(255, 221, 129);
-    background-color: rgba(43, 35, 25, 0.94);
-    border-radius: 7px;
+    letter-spacing: 2px;
+    opacity: 0;
+    scale: 1.35 1.35;
+    transition-property: opacity, scale;
+    transition-duration: 0.35s, 0.6s;
+    transition-timing-function: ease-out, ease-out-cubic;
+    transition-delay: 0.9s, 0.9s;
+}
+
+.wasted-info {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    margin-top: 100px;
+    align-items: center;
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.6s;
+    transition-delay: 2.2s;
+}
+
+.wasted-cause {
+    -unity-font: url("project://database/Assets/UI/Fonts/Inter-SemiBold.ttf");
+    font-size: 30px;
+    color: #F2ECE6;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: #000000;
+}
+
+.wasted-line {
+    font-size: 20px;
+    color: #D9D2CB;
+    margin-top: 6px;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: #000000;
+}
+
+.wasted-buttons {
+    flex-direction: row;
+    margin-top: 28px;
+}
+
+.wasted-buttons > VisualElement {
+    margin-left: 12px;
+    margin-right: 12px;
+}
+
+.screen--open .wasted-band,
+.screen--open .wasted-title,
+.screen--open .wasted-info {
+    opacity: 1;
+}
+
+.screen--open .wasted-title {
+    scale: 1 1;
 }
