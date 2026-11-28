@@ -221,7 +221,7 @@ public class MeteorStrike : MonoBehaviour
             {
                 float back = 1f - (1f - k) * (1f - k);
                 Vector3 drift = (Flat(camPos - center)).normalized * (back * radius * 1.6f) + Vector3.up * (back * radius * 0.5f);
-                cam.transform.position = camPos + drift + Random.insideUnitSphere * shake * 0.8f;
+                cam.transform.position = camPos + drift + Random.insideUnitSphere * shake * 0.8f * GameSettings.ShakeScale;
                 Vector3 look = center + Vector3.up * Mathf.Lerp(8f, radius * 1.1f, back);
                 cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation,
                     Quaternion.LookRotation(look - cam.transform.position), 3f * Time.deltaTime);

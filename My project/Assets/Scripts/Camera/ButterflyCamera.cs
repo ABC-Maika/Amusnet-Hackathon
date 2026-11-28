@@ -49,7 +49,6 @@ public sealed class ButterflyCamera : CinemachineExtension
     }
 
     /// <summary>Multiplier on mouse sensitivity (the player's setting).</summary>
-    public float SensitivityScale { get; set; } = 1f;
 
     protected override void Awake()
     {
@@ -104,7 +103,7 @@ public sealed class ButterflyCamera : CinemachineExtension
     private void ApplyMouseDelta(Vector2 pixels)
     {
         // Mouse X orbits the camera. Mouse Y pitches the butterfly's flight (ButterflyController), and the camera follows that.
-        orbitYaw = Mathf.Repeat(orbitYaw + pixels.x * (mouseSensitivity * SensitivityScale), 360f);
+        orbitYaw = Mathf.Repeat(orbitYaw + pixels.x * mouseSensitivity, 360f);
     }
 
     public override void PrePipelineMutateCameraStateCallback(
@@ -156,6 +155,7 @@ public sealed class ButterflyCamera : CinemachineExtension
 
     public void Shake(float strength)
     {
+        strength *= GameSettings.ShakeScale;
         if (impulse != null && strength > 0f)
             impulse.GenerateImpulseWithForce(strength);
     }

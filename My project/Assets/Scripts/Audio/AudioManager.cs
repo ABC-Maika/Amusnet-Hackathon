@@ -32,11 +32,13 @@ namespace Amusnet.Audio
             public float Gain { get; set; }
             internal AudioSource Source { get; }
             internal bool IsBackdrop { get; }
+            internal bool IsAmbience { get; }
 
-            internal Loop(AudioSource source, bool isBackdrop)
+            internal Loop(AudioSource source, bool isBackdrop, bool isAmbience = false)
             {
                 Source = source;
                 IsBackdrop = isBackdrop;
+                IsAmbience = isAmbience;
             }
         }
 
@@ -55,7 +57,7 @@ namespace Amusnet.Audio
         WeatherSystem weather;
         RiverLane river;
         Loop countryside, rain, stream, wind, crickets;
-        float sfxVolume, musicVolume;
+        float sfxVolume, musicVolume, ambienceVolume, interfaceVolume;
         AudioMixerGroup musicGroup, ambienceGroup, sfxGroup, uiGroup;
         AudioSource music, fadingMusic;
         SoundCue? musicCue;
@@ -122,7 +124,11 @@ namespace Amusnet.Audio
             AudioListener.volume = Mathf.Clamp01(GameSettings.MasterVolume);
             sfxVolume = Mathf.Clamp01(GameSettings.SfxVolume);
             musicVolume = Mathf.Clamp01(GameSettings.MusicVolume);
+            ambienceVolume = Mathf.Clamp01(GameSettings.AmbienceVolume);
+            interfaceVolume = Mathf.Clamp01(GameSettings.InterfaceVolume);
         }
+
+        float VoiceVolume(bool ui) => ui ? interfaceVolume : sfxVolume;
 
         static AudioMixerGroup FindGroup(AudioMixer mixer, string name)
         {
@@ -161,10 +167,11 @@ namespace Amusnet.Audio
 
         public static void Tap() => PlayFlat(SoundCue.Wood, .12f, 1.55f);
 
-        /// <summary>Plays a cue with no position (HUD, player feedback, cinematics). It is heard on menus and while paused.</summary>
         /// <summary>The mixer's SFX group (null when there is no mixer), for sources other scripts create.</summary>
         public static AudioMixerGroup SfxGroup => Get().sfxGroup;
 
+        /// <summary>Plays a cue with no position (HUD, player feedback, cinematics). It is heard on menus and while paused.
+        /// Uses the Interface volume.</summary>
         public static void PlayFlat(SoundCue cue, float gain = .4f, float pitch = 1f)
         {
             var audio = Get();
@@ -278,8 +285,8 @@ namespace Amusnet.Audio
 
         void PlayVoice(AudioClip clip, Vector3 point, float gain, float pitch, float range)
         {
-            if (!clip || sfxVolume <= 0f) return;
             bool ui = range <= 0f;
+            if (!clip || VoiceVolume(ui) <= 0f) return;
             float now = Time.unscaledTime;
             Voice free = null, quietest = null;
             foreach (var voice in voices)
@@ -308,7 +315,7 @@ namespace Amusnet.Audio
             source.clip = clip;
             source.transform.position = point;
             source.pitch = pitch;
-            source.volume = gain * sfxVolume;
+            source.volume = gain * VoiceVolume(ui);
             source.priority = ui || gain >= .65f ? 84 : 128;
             source.outputAudioMixerGroup = ui ? uiGroup : sfxGroup;
             SetRange(source, range);
@@ -326,7 +333,7 @@ namespace Amusnet.Audio
             source.volume = 0f;
             source.priority = 155;
             SetRange(source, range);
-            var loop = new Loop(source, isBackdrop);
+            var loop = new Loop(source, isBackdrop, isBackdrop || isAmbience);
             loops.Add(loop);
             return loop;
         }
@@ -367,7 +374,7 @@ namespace Amusnet.Audio
 
             foreach (var voice in voices)
                 if (voice.Source.isPlaying)
-                    voice.Source.volume = voice.Gain * sfxVolume * (voice.IsUi || Time.timeScale > 0f ? 1f : .3f);
+                    voice.Source.volume = voice.Gain * VoiceVolume(voice.IsUi) * (voice.IsUi || Time.timeScale > 0f ? 1f : .3f);
             for (int i = loops.Count - 1; i >= 0; i--)
             {
                 var loop = loops[i];
@@ -379,7 +386,7 @@ namespace Amusnet.Audio
                 }
                 bool inRange = !camera || source.spatialBlend == 0f ||
                     (source.transform.position - camera.transform.position).sqrMagnitude < source.maxDistance * source.maxDistance;
-                float target = inRange ? loop.Gain * sfxVolume * (loop.IsBackdrop ? backdrop : world) : 0f;
+                float target = inRange ? loop.Gain * (loop.IsAmbience ? ambienceVolume : sfxVolume) * (loop.IsBackdrop ? backdrop : world) : 0f;
                 source.volume = Mathf.MoveTowards(source.volume, target, Time.unscaledDeltaTime * .45f);
                 if (source.volume > .001f && !source.isPlaying && source.clip)
                     source.Play();

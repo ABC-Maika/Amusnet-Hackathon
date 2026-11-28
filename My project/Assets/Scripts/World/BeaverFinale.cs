@@ -745,7 +745,7 @@ namespace Amusnet.World
             float b = blend <= 0f ? 1f : Mathf.SmoothStep(0f, 1f, t / blend);
             // Handheld drift plus shake.
             var hand = new Vector3(Mathf.PerlinNoise(rollPhase * .7f, 1f) - .5f, Mathf.PerlinNoise(2f, rollPhase * .7f) - .5f, Mathf.PerlinNoise(rollPhase * .7f, 3f) - .5f) * .6f;
-            var jolt = Random.insideUnitSphere * shake * .35f;
+            var jolt = Random.insideUnitSphere * shake * .35f * GameSettings.ShakeScale;
             var pos = Vector3.Lerp(p0, want.pos, b) + hand + jolt;
             var dir = want.look - pos;
             if (dir.sqrMagnitude < .01f) dir = cam.transform.forward;

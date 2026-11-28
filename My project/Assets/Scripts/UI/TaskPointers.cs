@@ -135,7 +135,7 @@ namespace Butterfly.UI
             if (Time.unscaledTime >= rescanAt) Rescan();
             if (!cam || !cam.isActiveAndEnabled) cam = Camera.main;
             if (!player || !player.gameObject.activeInHierarchy) player = FindAnyObjectByType<ButterflyController>();
-            bool live = player && cam && !player.InGoatCinematic && (!GameFlow.Instance || GameFlow.Instance.IsRunning);
+            bool live = GameSettings.TaskArrows && player && cam && !player.InGoatCinematic && (!GameFlow.Instance || GameFlow.Instance.IsRunning);
 
             visible.Clear();
             foreach (var e in entries)
