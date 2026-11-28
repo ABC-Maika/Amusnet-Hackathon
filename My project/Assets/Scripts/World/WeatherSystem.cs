@@ -14,6 +14,8 @@ namespace Amusnet.World
         [SerializeField, Min(0f)] private float dayFog = .012f;
         [SerializeField, Min(0f)] private float nightFog = .047f;
         private float elapsed;
+        /// <summary>Days since the scene started, counting from startDay; the whole part is the day number.</summary>
+        public float DayProgress => startDay + elapsed / Mathf.Max(1f, dayLength);
         public float Daylight { get; private set; }
         public float Rain { get; private set; }
         public float LiftMultiplier => Mathf.Lerp(1f, 0.60f, Rain);
