@@ -70,18 +70,16 @@ public sealed class ButterflySwarm : MonoBehaviour
         mess = GetComponent<MessManager>();
     }
 
-    void Start() => MapLoader.WhenReady(SpawnMates);
+    void Start() => SpawnMates(gameObject.scene);
 
     void OnDestroy()
     {
-        MapLoader.MapReady -= SpawnMates;
         if (Instance == this) Instance = null;
         foreach (var b in babies) if (b.body != null) Destroy(b.body.gameObject);
     }
 
     void SpawnMates(Scene map)
     {
-        MapLoader.MapReady -= SpawnMates;
         if (butterflyModel == null || mateHomes == null) return;
         foreach (var home in mateHomes)
         {

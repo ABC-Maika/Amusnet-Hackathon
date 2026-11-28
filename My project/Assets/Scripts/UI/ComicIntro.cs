@@ -93,11 +93,11 @@ public sealed class ComicIntro : MonoBehaviour
         var menu = FindAnyObjectByType<MainMenu>();
         if (menu) menu.HideForIntro();
 
-        // MainMenu owns the real Village scene in both the normal flow and a standalone preview.
-        yield return new WaitUntil(() => MapLoader.ReadyMap.isLoaded);
+        // The village behind the council is the backdrop in the scene that owns the menu.
+        var backdrop = GameFlow.Instance.gameObject.scene;
         foreach (var terrain in Terrain.activeTerrains)
         {
-            if (terrain.gameObject.scene != MapLoader.ReadyMap) continue;
+            if (terrain.gameObject.scene != backdrop) continue;
             GroundOn(terrain, clearing);
             foreach (var actor in animals) GroundOn(terrain, actor.body.parent, actor.body.parent.localPosition.y);
             foreach (var prop in groundedProps) GroundOn(terrain, prop, prop.localPosition.y);
@@ -126,6 +126,7 @@ public sealed class ComicIntro : MonoBehaviour
         PoseShot(0f);
         controls.SetActive(true);
         ready = true;
+        GameFlow.PreloadGame(); // load Village while the story plays
     }
 
     static void GroundOn(Terrain terrain, Transform target, float offset = 0f)
@@ -310,24 +311,11 @@ public sealed class ComicIntro : MonoBehaviour
             yield return null;
         }
 
+        // Black: load the game scene, which fades in from black with the swoop down to the player.
         SetCurtain(1f);
         cutsceneCamera.enabled = false;
         RestoreVillage();
-        Action restoreBlend = MenuCamera.Instance ? MenuCamera.Instance.CutToPlayer() : null;
-        yield return null;
-        yield return null;
-        restoreBlend?.Invoke();
-
-        shots[current].dialogue.gameObject.SetActive(false);
-        for (float t = 0f; t < .85f; t += Time.unscaledDeltaTime)
-        {
-            SetCurtain(1f - Mathf.SmoothStep(0f, 1f, t / .85f));
-            yield return null;
-        }
-
-        SetCurtain(0f);
-        if (GameFlow.Instance) GameFlow.Instance.StartRun();
-        SceneManager.UnloadSceneAsync(gameObject.scene);
+        GameFlow.EnterGame();
     }
 
     void SetCurtain(float opacity)

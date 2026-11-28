@@ -20,8 +20,7 @@ public sealed class ButterflyPollen : MonoBehaviour
     private void OnEnable()
     {
         Active = this;
-        MapLoader.MapReady += ConfigureForMap;
-        ConfigureForMap(gameObject.scene.name == "Village" ? gameObject.scene : MapLoader.ReadyMap);
+        ConfigureForMap(gameObject.scene);
     }
 
     private void Awake()
@@ -64,7 +63,6 @@ public sealed class ButterflyPollen : MonoBehaviour
 
     private void OnDisable()
     {
-        MapLoader.MapReady -= ConfigureForMap;
         if (Active == this) Active = null;
         if (trail != null)
             SetEmitting(false);

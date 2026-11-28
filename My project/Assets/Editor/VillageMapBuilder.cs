@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 public static class VillageMapBuilder
 {
     const string PrefabDir = "Assets/OccaSoftware/Low Poly Fantasy Village/Prefabs/";
-    const string EnvAsset = "Assets/Scenes/Village Environment.asset";
+    const string EnvAsset = "Assets/Scenes/Data/Village Environment.asset";
 
     // terrain extents of the existing scene
     static float X0 = -120f, X1 = 120f, Z0 = -127.8f, Z1 = 89.8f;
@@ -391,7 +391,7 @@ public static class VillageMapBuilder
         var stone = GetMat("Village Stone", new Color(0.66f, 0.65f, 0.62f));
         var mats = LoadEnvMaterials();
         mats.TryGetValue("Dirt path", out var dirt);
-        var water = AssetDatabase.LoadAssetAtPath<Material>("Assets/Scenes/Creek Water.mat");
+        var water = AssetDatabase.LoadAssetAtPath<Material>("Assets/Scenes/Data/Creek Water.mat");
         float y = Ground(c);
         var g = new GameObject("Fountain").transform; g.SetParent(parent, false);
         Cyl(g, "Plaza", c, y + 0.04f, 10.5f, 0.08f, dirt ? dirt : stone, false);

@@ -54,18 +54,11 @@ public sealed class NatureSpots : MonoBehaviour
             shelter = player.GetComponentInChildren<ShelterState>();
             flight = player.GetComponentInChildren<ButterflyController>();
         }
-        var map = SceneManager.GetActiveScene();
-        if (container != null && map.isLoaded && map != gameObject.scene)
-            Build(map);
-        else
-            MapLoader.WhenReady(Build);
+        Build(gameObject.scene);
     }
-
-    void OnDisable() => MapLoader.MapReady -= Build;
 
     void Build(Scene map)
     {
-        MapLoader.MapReady -= Build;
         if (container != null && markers.ContainsKey(Kind.Hide) && markers.ContainsKey(Kind.Boost))
             return;
         if (container != null)

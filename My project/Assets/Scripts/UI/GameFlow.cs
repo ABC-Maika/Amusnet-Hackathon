@@ -17,14 +17,21 @@ public class GameFlow : MonoBehaviour
     public event Action<State> StateChanged;
     MonoBehaviour activityOwner;
 
+    public const string MenuScene = "MainMenu", GameScene = "Village";
+
     // Set by Restart so the reloaded scene skips the menu and drops straight into play.
     static bool skipMenu;
+    // Set by EnterGame so the game scene opens with the swoop down to the player instead of the menu.
+    static bool arriving;
+    /// <summary>True when this scene was just loaded by <see cref="EnterGame"/> (the menu and intro are done).</summary>
+    public bool Arriving { get; private set; }
 
     // Domain reload is off in this project, so statics must be reset for each Play Mode session.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
         skipMenu = false;
+        arriving = false;
         Instance = null;
     }
 
@@ -32,7 +39,9 @@ public class GameFlow : MonoBehaviour
     {
         Instance = this;
         Current = skipMenu ? State.Playing : State.Menu;
+        Arriving = arriving && !skipMenu;
         skipMenu = false;
+        arriving = false;
         Time.timeScale = 1f;
         AudioManager.Install(this);
     }
@@ -98,9 +107,26 @@ public class GameFlow : MonoBehaviour
         ReloadScene();
     }
 
-    public void QuitToMenu() => ReloadScene();
+    public void QuitToMenu() => SceneManager.LoadScene(MenuScene);
 
-    // Reload this scene, not the active one: the active scene is the additively loaded map (see MapLoader).
+    /// <summary>Leaves the menu scene for the game scene; the game opens with the camera swoop to the player.</summary>
+    public static void EnterGame()
+    {
+        arriving = true;
+        if (preload != null) { preload.allowSceneActivation = true; preload = null; }
+        else SceneManager.LoadScene(GameScene);
+    }
+
+    static AsyncOperation preload;
+
+    /// <summary>Loads the game scene in the background (held at 90%) so <see cref="EnterGame"/> only has to activate it.</summary>
+    public static void PreloadGame()
+    {
+        if (preload != null || !Application.CanStreamedLevelBeLoaded(GameScene)) return;
+        preload = SceneManager.LoadSceneAsync(GameScene);
+        preload.allowSceneActivation = false;
+    }
+
     void ReloadScene() => SceneManager.LoadScene(gameObject.scene.buildIndex);
 
     void SetState(State next)

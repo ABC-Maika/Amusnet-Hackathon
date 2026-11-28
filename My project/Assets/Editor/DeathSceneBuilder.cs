@@ -10,7 +10,7 @@ using UnityEngine;
 public static class DeathSceneBuilder
 {
     const string ButterflyPrefab = "Assets/Prefabs/Butterfly.prefab";
-    const string TerrainAsset = "Assets/Scenes/Death Test Terrain.asset";
+    const string TerrainAsset = "Assets/Scenes/Data/Death Test Terrain.asset";
 
     [MenuItem("Death/Populate Test Scene")]
     static void Populate()

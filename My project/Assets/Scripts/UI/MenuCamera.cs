@@ -26,18 +26,22 @@ public class MenuCamera : MonoBehaviour
     [Header("Swoop to player")]
     [SerializeField] float flyDuration = 2.4f;
 
+    // The orbit angle carries over from the menu scene to the game scene, so the swoop starts where the menu left off.
+    static float carriedAngle;
+
     float angle;
     bool flying;
 
     void Awake()
     {
         Instance = this;
+        angle = carriedAngle;
         if (gameplayCamera != null) gameplayCamera.gameObject.SetActive(false);
     }
 
     void OnDestroy()
     {
-        if (Instance == this) Instance = null;
+        if (Instance == this) { Instance = null; carriedAngle = angle; }
     }
 
     void Start()
@@ -64,19 +68,6 @@ public class MenuCamera : MonoBehaviour
             return;
         }
         StartCoroutine(Fly(onArrived));
-    }
-
-    internal Action CutToPlayer()
-    {
-        var brain = Camera.main ? Camera.main.GetComponent<CinemachineBrain>() : null;
-        var previous = brain != null ? brain.DefaultBlend : default;
-        if (brain != null)
-            brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.Cut, 0f);
-        HandOver();
-        return () =>
-        {
-            if (brain != null) brain.DefaultBlend = previous;
-        };
     }
 
     IEnumerator Fly(Action onArrived)

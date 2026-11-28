@@ -36,7 +36,39 @@ public class MainMenu : MonoBehaviour
     }
 
     // In Start, not OnEnable: GameFlow decides the opening state in its Awake, which may run after our OnEnable.
-    void Start() => UIAnim.SetShown(menuScreen, flow.Current == GameFlow.State.Menu);
+    void Start()
+    {
+        if (flow.Arriving) Arrive();
+        else UIAnim.SetShown(menuScreen, flow.Current == GameFlow.State.Menu);
+    }
+
+    // The game scene was loaded after the menu and intro: fade in from black while the camera swoops down to the player.
+    void Arrive()
+    {
+        starting = true;
+        UIAnim.SetShown(menuScreen, false);
+        var root = menuScreen.panel.visualTree;
+        var curtain = new VisualElement { pickingMode = PickingMode.Ignore };
+        curtain.style.position = Position.Absolute;
+        curtain.style.left = curtain.style.top = curtain.style.right = curtain.style.bottom = 0;
+        curtain.style.backgroundColor = Color.black;
+        root.Add(curtain);
+        // Give the orbit camera a few frames to render so Cinemachine has a shot to blend from.
+        curtain.schedule.Execute(() =>
+        {
+            if (MenuCamera.Instance != null) MenuCamera.Instance.FlyToPlayer(flow.StartRun);
+            else flow.StartRun();
+            float t = 0f;
+            curtain.schedule.Execute(() =>
+            {
+                t += Time.unscaledDeltaTime / FadeInSeconds;
+                curtain.style.opacity = 1f - Mathf.SmoothStep(0f, 1f, t);
+                if (t >= 1f) curtain.RemoveFromHierarchy();
+            }).Every(16).Until(() => t >= 1f);
+        }).ExecuteLater(60);
+    }
+
+    const float FadeInSeconds = .6f;
 
     void Play()
     {
@@ -49,8 +81,13 @@ public class MainMenu : MonoBehaviour
         menuScreen.schedule.Execute(() =>
         {
             UIAnim.SetShown(menuScreen, false);
-            if (Application.CanStreamedLevelBeLoaded(ComicIntro.SceneName))
-                SceneManager.LoadSceneAsync(ComicIntro.SceneName, LoadSceneMode.Additive);
+            if (gameObject.scene.name != GameFlow.GameScene)
+            {
+                // Menu scene: the story plays over the village backdrop, then the game scene loads.
+                if (Application.CanStreamedLevelBeLoaded(ComicIntro.SceneName))
+                    SceneManager.LoadSceneAsync(ComicIntro.SceneName, LoadSceneMode.Additive);
+                else GameFlow.EnterGame();
+            }
             else if (MenuCamera.Instance != null) MenuCamera.Instance.FlyToPlayer(flow.StartRun);
             else flow.StartRun();
         }).ExecuteLater(UiExitMs);
