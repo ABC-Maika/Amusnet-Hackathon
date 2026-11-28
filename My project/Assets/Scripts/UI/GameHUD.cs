@@ -93,6 +93,16 @@ public class GameHUD : MonoBehaviour
         if (root.Q<Label>("loseLine") is { } l) l.text = line;
     }
 
+    /// <summary>Sets the win screen's kicker, two title lines and line (e.g. the meteorite ending).</summary>
+    public void SetWinText(string kicker, string title, string title2, string line)
+    {
+        var root = GetComponent<UIDocument>().rootVisualElement;
+        if (root.Q<Label>("winKicker") is { } k) k.text = kicker;
+        if (root.Q<Label>("winTitle") is { } t) t.text = title;
+        if (root.Q<Label>("winTitle2") is { } t2) { t2.text = title2; t2.style.display = string.IsNullOrEmpty(title2) ? DisplayStyle.None : DisplayStyle.Flex; }
+        if (root.Q<Label>("winLine") is { } l) l.text = line;
+    }
+
     /// <summary>Shows a short message above the bottom of the screen.</summary>
     public void Toast(string text, float seconds = 3f)
     {
