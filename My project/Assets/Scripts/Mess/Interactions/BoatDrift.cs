@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using Amusnet.World;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -42,6 +43,7 @@ namespace Amusnet.Mess
         private float capsizeAt;
         private float yaw, snapAt;
         private Vector3 halfBowPos, halfSternPos;
+        public Transform Hull => boat;
         public bool IsDrifting => drifting;
         public bool IsLocked => locked > 0f;
         public bool HasSnapped => snapped;
@@ -66,6 +68,8 @@ namespace Amusnet.Mess
             if (c) player = c.transform;
             if (mooring) ropeStart = mooring.position + Vector3.up * 0.5f;
         }
+
+        protected override SoundCue? ImpactCue => SoundCue.Gate;
 
         protected override void OnInteracted(MessManager manager)
         {

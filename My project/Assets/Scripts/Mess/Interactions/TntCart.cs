@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -27,6 +28,8 @@ namespace Amusnet.Mess
         [SerializeField] private float wheelRadius = 0.34f;
 
         private State state;
+        /// <summary>True while the cart is out on the road (not lit and not blown up).</summary>
+        public bool IsRoaming => state == State.Roam;
         private Transform player;
         private Animator horseAnim;
         private Rigidbody rb;
@@ -35,7 +38,7 @@ namespace Amusnet.Mess
         private Quaternion horseLocalRot;
         private float[] cum, stopS;
         private int dir = 1, lastStop = -1;
-        private float s, cur, yaw, dwellT, charge, fuse, goneT, slowT, horseRun, sway;
+        private float s, cur, yaw, dwellT, charge, fuse, goneT, slowT, horseRun, sway, nextHooves;
         private Vector3 pos;
         private Transform[] wheels, crates;
         private Quaternion[] crateRot;
@@ -149,6 +152,12 @@ namespace Amusnet.Mess
             }
             if (horseRun > 0f) RunHorse();
             if (state != State.Gone) Animate(Time.deltaTime);
+            float horseSpeed = horseRun > 0f ? 8f : cur;
+            if (horse && horseSpeed > .6f && Time.time >= nextHooves)
+            {
+                nextHooves = Time.time + Mathf.Lerp(.78f, .46f, Mathf.InverseLerp(1f, 8f, horseSpeed));
+                AudioManager.Play(SoundCue.Hooves, horse.position, .26f, 1f, 20f);
+            }
         }
 
         private void FixedUpdate()
@@ -241,6 +250,7 @@ namespace Amusnet.Mess
             fuse = fuseTime;
             charge = 0f;
             sparks = BlastFx.FuseSparks(transform, fuseLocal);
+            AudioManager.Play(SoundCue.Zap, transform.TransformPoint(fuseLocal), .19f, .77f, 17f);
             HudNotice.Show("Fuse lit! Get clear!");
             if (horse) { horse.SetParent(null, true); horseRun = 4f; }
         }
@@ -262,9 +272,14 @@ namespace Amusnet.Mess
             if (fuse <= 0f) Boom();
         }
 
+        // Raised after the cart blows up. Scenarios can borrow the horse (a clone of it) from here.
+        public static event System.Action<TntCart> Exploded;
+        public Transform Horse => horse;
+
         private void Boom()
         {
             Vector3 c = transform.TransformPoint(fuseLocal);
+            AudioManager.Play(SoundCue.Thunder, c, .78f, .86f, 65f);
             int houses = 0, trees = 0, bridges = 0;
             System.Action<Destructible> count = d =>
             {
@@ -284,6 +299,7 @@ namespace Amusnet.Mess
             state = State.Gone;
             goneT = 0f;
             slowT = 1.0f;
+            Exploded?.Invoke(this);
             var parts = new System.Collections.Generic.List<string>();
             if (houses > 0) parts.Add(houses + (houses == 1 ? " house" : " houses"));
             if (trees > 0) parts.Add(trees + (trees == 1 ? " tree" : " trees"));

@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using System.Collections;
 using UnityEngine;
 
@@ -16,6 +17,8 @@ namespace Amusnet.Mess
             for (int i = 0; i < laundry.Length; i++)
                 laundry[i].localRotation = Quaternion.Euler(6f * Mathf.Sin(Time.time * 2.1f + i), 0f, 0f);
         }
+
+        protected override SoundCue? ImpactCue => SoundCue.Cloth;
 
         protected override void OnInteracted(MessManager manager) => StartCoroutine(Fall(manager));
 

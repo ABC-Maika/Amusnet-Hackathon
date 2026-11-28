@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using System.Collections;
 using UnityEngine;
 
@@ -22,6 +23,8 @@ namespace Amusnet.Mess
             yarn.SetPosition(1, (a + b) * .5f - Vector3.up * sag);
             yarn.SetPosition(2, b);
         }
+        protected override SoundCue? ImpactCue => SoundCue.Cloth;
+
         protected override void OnInteracted(MessManager manager) => StartCoroutine(Unwind(manager));
         private IEnumerator Unwind(MessManager manager)
         {

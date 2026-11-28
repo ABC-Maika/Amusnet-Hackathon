@@ -1,5 +1,6 @@
 using System;
 using ButterflyUI;
+using Amusnet.Audio;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -20,7 +21,8 @@ public class GameHUD : MonoBehaviour
     GameFlow flow;
     SettingsPanel settings;
     VisualElement hud, pauseScreen, settingsScreen, winScreen, loseScreen, fade, messFill;
-    Label messValue, predatorValue, messMultiplier, coverStatus, toast;
+    Label messValue, predatorValue, messMultiplier, coverStatus, toast, activityPrompt, flockTask, flockMarker;
+    Transform flockTarget;
     RadialMeter predatorMeter;
     float mess, multiplier = 1f, predator, safeUntil, toastUntil;
     bool wasHidden, chasedWhileHidden;
@@ -110,6 +112,22 @@ public class GameHUD : MonoBehaviour
         toastUntil = Time.unscaledTime + seconds;
     }
 
+    public void SetActivityPrompt(string text)
+    {
+        if (activityPrompt == null) return;
+        activityPrompt.text = text;
+        activityPrompt.EnableInClassList("hud-toast--off", string.IsNullOrEmpty(text));
+    }
+
+    public void SetFlockTask(string text, Transform target)
+    {
+        if (flockTask == null || flockMarker == null) return;
+        flockTask.text = text;
+        flockTask.style.display = string.IsNullOrEmpty(text) ? DisplayStyle.None : DisplayStyle.Flex;
+        flockTarget = target;
+        if (!target) flockMarker.style.display = DisplayStyle.None;
+    }
+
     /// <param name="percent">Predator percentage, 0..100.</param>
     public void SetPredator(float percent)
     {
@@ -147,11 +165,18 @@ public class GameHUD : MonoBehaviour
         messMultiplier = root.Q<Label>("messMultiplier");
         coverStatus = root.Q<Label>("coverStatus");
         toast = root.Q<Label>("toast");
+        activityPrompt = root.Q<Label>("activityPrompt");
+        flockTask = root.Q<Label>("flockTask");
+        flockMarker = root.Q<Label>("flockMarker");
 
         settings = new SettingsPanel(settingsScreen);
         settings.BackClicked += CloseSettings;
 
-        root.Q<Button>("resumeButton").clicked += flow.TogglePause;
+        root.Q<Button>("resumeButton").clicked += () =>
+        {
+            AudioManager.Tap();
+            flow.TogglePause();
+        };
         root.Q<Button>("pauseSettingsButton").clicked += () =>
         {
             UIAnim.SetShown(pauseScreen, false);
@@ -183,10 +208,10 @@ public class GameHUD : MonoBehaviour
     void Update()
     {
         // Hidden on the menu and while the win cinematic plays (WinPending has no event, so check each frame).
-        hud.EnableInClassList("hud--off", flow.Current == GameFlow.State.Menu || flow.WinPending);
+        hud.EnableInClassList("hud--off", flow.Current == GameFlow.State.Menu || flow.WinPending || flow.ActivityActive);
         if (toastUntil > 0f && Time.unscaledTime > toastUntil) { toastUntil = 0f; toast.AddToClassList("hud-toast--off"); }
 
-        if (leaving || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
+        if (leaving || flow.ActivityActive || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
         if (settingsScreen.ClassListContains("is-shown")) settings.Back();
         else if (flow.Current is GameFlow.State.Playing or GameFlow.State.Paused) flow.TogglePause();
     }
@@ -201,9 +226,35 @@ public class GameHUD : MonoBehaviour
         WastedEffect.Set(state == GameFlow.State.Lost);
     }
 
+    void LateUpdate()
+    {
+        if (!flockTarget || flockMarker == null) return;
+        var camera = Camera.main;
+        float width = hud.layout.width, height = hud.layout.height;
+        if (!camera || !flow.IsRunning || width < 240f || height < 210f)
+        {
+            flockMarker.style.display = DisplayStyle.None;
+            return;
+        }
+
+        Vector3 point = camera.WorldToViewportPoint(flockTarget.position + Vector3.up * 1.5f);
+        Vector2 direction = new(point.x - .5f, point.y - .5f);
+        if (point.z <= 0f) direction = new Vector2(direction.x <= 0f ? .55f : -.55f, -.26f);
+        float left = (.5f + direction.x) * width;
+        float top = (.5f - direction.y) * height;
+        float clampedLeft = Mathf.Clamp(left, 111f, width - 111f);
+        float clampedTop = Mathf.Clamp(top, 72f, height - 145f);
+        flockMarker.text = left < clampedLeft ? "←  DETOX WHEAT" : left > clampedLeft ? "DETOX WHEAT  →" :
+            top < clampedTop ? "↑  DETOX WHEAT" : "↓  DETOX WHEAT";
+        flockMarker.style.left = clampedLeft;
+        flockMarker.style.top = clampedTop;
+        flockMarker.style.display = DisplayStyle.Flex;
+    }
+
     /// <summary>Opens the shared settings screen; <paramref name="onClosed"/> runs when the player goes back.</summary>
     public void OpenSettings(Action onClosed)
     {
+        AudioManager.Tap();
         settings.Refresh();
         afterSettings = onClosed;
         UIAnim.SetShown(settingsScreen, true);
@@ -211,6 +262,7 @@ public class GameHUD : MonoBehaviour
 
     void CloseSettings()
     {
+        AudioManager.Tap();
         UIAnim.SetShown(settingsScreen, false);
         afterSettings?.Invoke();
         afterSettings = null;
@@ -221,6 +273,7 @@ public class GameHUD : MonoBehaviour
     {
         if (leaving) return;
         leaving = true;
+        AudioManager.Tap();
         UIAnim.Cover(fade, true);
         fade.schedule.Execute(loadScene).ExecuteLater(UIAnim.CoverMs + 50);
     }

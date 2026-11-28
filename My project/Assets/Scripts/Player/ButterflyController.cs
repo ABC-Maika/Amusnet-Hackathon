@@ -38,6 +38,13 @@ public sealed class ButterflyController : MonoBehaviour
 
     private float spotBoost = 1f;
     private float spotBoostUntil;
+    private float upwardLaunchSpeed;
+
+    /// <summary>Adds upward momentum while leaving the flight controls available.</summary>
+    public void LaunchUpward(float metersPerSecond)
+    {
+        upwardLaunchSpeed = Mathf.Max(upwardLaunchSpeed, metersPerSecond);
+    }
 
     public bool IsBoosting { get; private set; }
 
@@ -162,7 +169,7 @@ public sealed class ButterflyController : MonoBehaviour
         if (grounded && flightPitch > 6f)
             speed = Mathf.Max(speed, settings.climbSpeed); // mouse up on the ground = take off
 
-        if (grounded && flightPitch <= 6f)
+        if (grounded && flightPitch <= 6f && upwardLaunchSpeed <= 0f)
         {
             // Standing: walk forward slowly. No walking backwards. Mouse up takes off.
             Vector3 walk = transform.forward * (Mathf.Max(0f, steer.y) * settings.groundWalkSpeed);
@@ -180,10 +187,17 @@ public sealed class ButterflyController : MonoBehaviour
         Vector3 heading = Quaternion.Euler(-flightPitch, yaw, 0f) * Vector3.forward;
         Vector3 target = heading * speed;
         velocity = Vector3.Lerp(velocity, target, 1f - Mathf.Exp(-settings.turnGrip * deltaTime));
-        CollisionFlags contacts = motor.Move(velocity * deltaTime);
-        bool landed = (contacts & CollisionFlags.Below) != 0 && heading.y <= 0.02f;
+        float lift = upwardLaunchSpeed;
+        Vector3 movement = velocity;
+        movement.y = Mathf.Max(movement.y + lift, lift * 0.6f);
+        if (lift <= 0f) movement.y = velocity.y;
+        CollisionFlags contacts = motor.Move(movement * deltaTime);
+        upwardLaunchSpeed = (contacts & CollisionFlags.Above) != 0
+            ? 0f : Mathf.MoveTowards(lift, 0f, 18f * deltaTime);
+        bool landed = (contacts & CollisionFlags.Below) != 0 && lift <= 0f && heading.y <= 0.02f;
         if (landed) speed = 0f;
-        velocity = landed ? Vector3.zero : motor.velocity;
+        velocity = landed ? Vector3.zero : motor.velocity - Vector3.up * (movement.y - velocity.y);
+        if ((contacts & CollisionFlags.Above) != 0) velocity.y = Mathf.Min(0f, velocity.y);
         IsBoosting = boost && !landed && speed > settings.flightSpeed * 0.95f;
 
         AnimateBody(speed, hovering, deltaTime, yawRate, false);

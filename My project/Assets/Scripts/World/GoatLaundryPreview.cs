@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using UnityEngine;
 
 namespace Amusnet.World
@@ -38,9 +39,8 @@ namespace Amusnet.World
         private Quaternion homeRotation;
         private Quaternion dropRotation;
         private float elapsed;
-        private float gait;
-        private bool walking;
-        private float headPitch;
+        private GoatMotion motion;
+        private float travel;
         private Vector3 sheetStartPosition;
         private Quaternion sheetStartRotation;
         private Vector3 sheetStartScale;
@@ -82,6 +82,7 @@ namespace Amusnet.World
 
         private void Awake()
         {
+            motion = new GoatMotion(goat ? goat.Find("Body") : null, head, legs);
             if (!pollen) return; // resolved later from the player (UsePlayerPollen)
             home = goat.position;
             homeRotation = goat.rotation;
@@ -106,7 +107,11 @@ namespace Amusnet.World
 
         private void LateUpdate()
         {
-            if (!UsePlayerPollen()) return;
+            if (!UsePlayerPollen())
+            {
+                motion.Tick(Time.deltaTime, 0f, GoatMotion.Pose.Relaxed, 0f);
+                return;
+            }
             Vector3 air = wind ? wind.Sample(pollen.transform.position, Time.time) : Vector3.zero;
             var drift = pollen.velocityOverLifetime;
             drift.x = air.x;
@@ -117,8 +122,7 @@ namespace Amusnet.World
                 CatchPollen();
 
             elapsed += Time.deltaTime;
-            walking = false;
-            headPitch = 0f;
+            travel = 0f;
             switch (phase)
             {
                 case Phase.Waiting:
@@ -188,11 +192,16 @@ namespace Amusnet.World
                     break;
             }
 
-            if (!walking)
-                foreach (Transform leg in legs)
-                    leg.localRotation = Quaternion.RotateTowards(leg.localRotation, Quaternion.identity, 220f * Time.deltaTime);
-            head.localRotation = Quaternion.RotateTowards(head.localRotation,
-                Quaternion.Euler(headPitch, 0f, 0f), 280f * Time.deltaTime);
+            GoatMotion.Pose pose = phase switch
+            {
+                Phase.Tugging => GoatMotion.Pose.Tugging,
+                Phase.Dropping when target == sheet => GoatMotion.Pose.Carrying,
+                Phase.BackingUp or Phase.Dragging => GoatMotion.Pose.Carrying,
+                Phase.ApproachingVillager or Phase.PatrolBump => GoatMotion.Pose.Braced,
+                Phase.RunningThroughGate => GoatMotion.Pose.Escaping,
+                _ => GoatMotion.Pose.Relaxed
+            };
+            motion.Tick(Time.deltaTime, travel, pose, elapsed);
             BlendSheetPose();
         }
         private void Patrol()
@@ -274,16 +283,11 @@ namespace Amusnet.World
             if (offset.sqrMagnitude < 0.005f)
                 return true;
 
-            walking = true;
             goat.rotation = Quaternion.RotateTowards(goat.rotation,
                 Quaternion.LookRotation(backwards ? -offset : offset), 420f * Time.deltaTime);
-            goat.position = Vector3.MoveTowards(goat.position, destination, 2f * Time.deltaTime);
-            gait += (backwards ? -12f : 12f) * Time.deltaTime;
-            for (int i = 0; i < legs.Length; i++)
-            {
-                Quaternion step = Quaternion.Euler(Mathf.Sin(gait + i * Mathf.PI) * 21f, 0f, 0f);
-                legs[i].localRotation = Quaternion.RotateTowards(legs[i].localRotation, step, 300f * Time.deltaTime);
-            }
+            Vector3 start = goat.position;
+            goat.position = Vector3.MoveTowards(start, destination, 2f * Time.deltaTime);
+            travel = Vector3.Distance(start, goat.position) * (backwards ? -1f : 1f);
             return false;
         }
 
@@ -293,7 +297,6 @@ namespace Amusnet.World
             towardCloth.y = 0f;
             goat.rotation = Quaternion.RotateTowards(
                 goat.rotation, Quaternion.LookRotation(towardCloth), 420f * Time.deltaTime);
-            headPitch = -12f + Mathf.Sin(elapsed * 19f) * 12f;
             if (elapsed < 0.85f)
                 return;
 
@@ -408,6 +411,10 @@ namespace Amusnet.World
 
         private void SetPhase(Phase next)
         {
+            if (next == Phase.Approaching)
+                AudioManager.Play(SoundCue.Goat, goat.position + Vector3.up, .48f, 1f, 27f);
+            else if (next is Phase.Tugging or Phase.Dropping)
+                AudioManager.Play(SoundCue.Cloth, goat.position, .38f);
             phase = next;
             elapsed = 0f;
         }

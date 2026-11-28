@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Amusnet.Audio;
 using UnityEngine;
 
 namespace Amusnet.Mess
@@ -23,6 +24,17 @@ namespace Amusnet.Mess
 
         public Kind Type => kind;
         public bool IsDestroyed { get; private set; }
+        public Bounds Bounds => bounds;
+        public static IReadOnlyList<Destructible> All => all;
+
+        /// <summary>Marks this as destroyed (colliders off, Collapsed fired) without the built-in collapse, so a caller can animate it.</summary>
+        public void Wash()
+        {
+            if (IsDestroyed) return;
+            IsDestroyed = true;
+            foreach (var c in colliders) if (c) c.enabled = false;
+            Collapsed?.Invoke(this);
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() { all.Clear(); Collapsed = null; }
@@ -63,6 +75,7 @@ namespace Amusnet.Mess
             Material mat = null;
             foreach (var r in renderers) if (r && r.sharedMaterial) { mat = r.sharedMaterial; break; }
             int n = kind == Kind.Tree ? 4 : kind == Kind.Bridge ? 14 : 16;
+            AudioManager.Play(kind == Kind.Tree ? SoundCue.Branch : SoundCue.Wood, bounds.center, .36f, .83f, 32f);
             BlastFx.Debris(bounds, mat, n, origin, power * (kind == Kind.Tree ? 0.5f : 1f), kind == Kind.Tree ? 10f : 30f);
             Collapsed?.Invoke(this);
         }

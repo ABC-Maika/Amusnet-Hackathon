@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using System.Collections;
 using UnityEngine;
 
@@ -8,6 +9,8 @@ namespace Amusnet.Mess
         [SerializeField] private Transform lever, sack;
         [SerializeField] private Interactable leftTarget, rightTarget;
         private Interactable landing;
+        protected override SoundCue? ImpactCue => SoundCue.Wood;
+
         protected override void OnInteracted(MessManager manager)
         {
             // The side the butterfly approaches selects a landing. A relay has a fixed exit.
