@@ -198,6 +198,7 @@ public class GameHUD : MonoBehaviour
         UIAnim.SetShown(settingsScreen, false);
         UIAnim.SetShown(winScreen, state == GameFlow.State.Won);
         UIAnim.SetShown(loseScreen, state == GameFlow.State.Lost);
+        WastedEffect.Set(state == GameFlow.State.Lost);
     }
 
     /// <summary>Opens the shared settings screen; <paramref name="onClosed"/> runs when the player goes back.</summary>
