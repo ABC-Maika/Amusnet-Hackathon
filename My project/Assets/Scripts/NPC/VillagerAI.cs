@@ -21,6 +21,9 @@ namespace Amusnet.NPC
         [SerializeField] private float chaseRadius = 9f;
         [SerializeField, Tooltip("Rest breaks wander to a random spot this far around the rest spot, so the village feels alive.")]
         private float wanderRadius = 7f;
+        [SerializeField, Tooltip("Rest breaks often head for a random spot anywhere in the village instead of staying near home.")]
+        private bool roamVillage = true;
+        [SerializeField, Range(0f, 1f)] private float roamChance = .75f;
 
         public Activity CurrentActivity { get; private set; }
         private NavMeshAgent agent;
@@ -36,6 +39,7 @@ namespace Amusnet.NPC
         private float remaining;
         private float repathIn;
         private bool nextWork = true;
+        private NavMeshPath roamPath;
 
         [Header("Anger tools")]
         [SerializeField, Tooltip("Seconds between 'Got you!' and the swing.")] private float swingWindUp = .45f;
@@ -59,6 +63,8 @@ namespace Amusnet.NPC
         private void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
+            roamPath = new NavMeshPath();
+            if (!mess) mess = FindAnyObjectByType<MessManager>(); // spawned villagers live in a different scene from the scorekeeper
             shelter = mess.GetComponent<ShelterState>();
             gust = mess.GetComponent<WingGust>();
             view = Camera.main;
@@ -297,14 +303,44 @@ namespace Amusnet.NPC
             private void OnDestroy() { if (owner) owner.liveTraps--; }
         }
 
+        /// <summary>Sets where a spawned villager works and rests.</summary>
+        public void SetHome(Vector3 position) => workplace = restSpot = position;
+
+        // A random walkable spot anywhere on the terrain; false when the NavMesh has none nearby.
+        private bool RandomVillageSpot(out Vector3 spot)
+        {
+            spot = default;
+            var terrain = Terrain.activeTerrain;
+            if (!terrain) return false;
+            Vector3 origin = terrain.transform.position, size = terrain.terrainData.size;
+            for (int i = 0; i < 6; i++)
+            {
+                var p = origin + new Vector3(Random.value * size.x, 0f, Random.value * size.z);
+                p.y = terrain.SampleHeight(p) + origin.y;
+                // Only spots with a full walkable route from here (the NavMesh has cut-off islands).
+                if (NavMesh.SamplePosition(p, out var hit, 6f, agent.areaMask) && NavMesh.CalculatePath(transform.position, hit.position, agent.areaMask, roamPath)
+                    && roamPath.status == NavMeshPathStatus.PathComplete) { spot = hit.position; return true; }
+            }
+            return false;
+        }
+
         private void BeginRoutine()
         {
             SetActivity(Activity.Walking, 12f);
             Vector3 spot = restSpot;
             if (!nextWork)
             {
-                Vector2 r = Random.insideUnitCircle * wanderRadius;
-                spot += new Vector3(r.x, 0f, r.y);
+                if (roamVillage && Random.value < roamChance && RandomVillageSpot(out var far))
+                {
+                    spot = far;
+                    // Long walks need longer than the default timeout (flat distance at stroll speed, with slack).
+                    remaining = Mathf.Max(remaining, Vector3.ProjectOnPlane(far - transform.position, Vector3.up).magnitude / 1.65f * 1.5f + 4f);
+                }
+                else
+                {
+                    Vector2 r = Random.insideUnitCircle * wanderRadius;
+                    spot += new Vector3(r.x, 0f, r.y);
+                }
             }
             if (!WalkTo(nextWork ? workplace : spot) && !(!nextWork && WalkTo(restSpot)))
                 SetActivity(Activity.Idle, 1f);

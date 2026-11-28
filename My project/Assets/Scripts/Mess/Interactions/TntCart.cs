@@ -27,6 +27,8 @@ namespace Amusnet.Mess
         [SerializeField] private float wheelRadius = 0.34f;
 
         private State state;
+        /// <summary>True while the cart is out on the road (not lit and not blown up).</summary>
+        public bool IsRoaming => state == State.Roam;
         private Transform player;
         private Animator horseAnim;
         private Rigidbody rb;

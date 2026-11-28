@@ -42,6 +42,7 @@ namespace Amusnet.Mess
         private float capsizeAt;
         private float yaw, snapAt;
         private Vector3 halfBowPos, halfSternPos;
+        public Transform Hull => boat;
         public bool IsDrifting => drifting;
         public bool IsLocked => locked > 0f;
         public bool HasSnapped => snapped;

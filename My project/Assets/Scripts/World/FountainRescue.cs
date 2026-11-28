@@ -65,6 +65,7 @@ namespace Amusnet.World
         private int drawnProgress = -1;
         private const int RingSize = 72;
         private const int RingSteps = 64;
+        public Vector3 FountainPosition => fountainCenter ? fountainCenter.position : transform.position;
         public float RescueProgress { get; private set; }
 
         public int HelpersDusted => helpersDusted;

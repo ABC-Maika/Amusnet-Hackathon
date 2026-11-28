@@ -14732,7 +14732,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 24, y: -126}
-  m_SizeDelta: {x: 300, y: 0}
+  m_SizeDelta: {x: 300, y: 48}
   m_Pivot: {x: 0, y: 1}
 --- !u!225 &50401394
 CanvasGroup:
@@ -45868,6 +45868,77 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 941071859}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &158883724
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 158883726}
+  - component: {fileID: 158883725}
+  m_Layer: 0
+  m_Name: Beaver Finale
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &158883725
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 158883724}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0371aefc62b866d4d90c9c22db7b1bee, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Amusnet.World.BeaverFinale
+  beaverPrefab: {fileID: 5448133665646846797, guid: ddebc80325b22c847a2f78f823138cd0, type: 3}
+  damPrefab: {fileID: 919132149155446097, guid: 5169be10d0f3552ebb85c258e3022ebb, type: 3}
+  lodgePrefab: {fileID: 919132149155446097, guid: ffd8918e43a55b7a8c18ab4aed5747e8, type: 3}
+  wavePrefab: {fileID: 919132149155446097, guid: 0cd5c2f1b5505b4f83776cc3300722d0, type: 3}
+  waterMaterial: {fileID: 2100000, guid: 26e16c0cf6805bde99adb66acd39e6cd, type: 2}
+  pondMaterial: {fileID: 2100000, guid: d22bababd8645870bc62771ab32b7563, type: 2}
+  floodMaterial: {fileID: 2100000, guid: 28e60dd30ebe59b591101cdc41656230, type: 2}
+  explosionFx: {fileID: 7100000000000000001, guid: 457d5e816cd85ea6b8d75740f9aecba9, type: 3}
+  sprayFx: {fileID: 7100000000000000001, guid: d325586530645d60a8b893a61ff5556e, type: 3}
+  impactFx: {fileID: 7100000000000000001, guid: d131af9687b3512bb6d120e6f50d91d3, type: 3}
+  revealClip: {fileID: 8300000, guid: 59c2bd160e565643b54db51f0df090dc, type: 3}
+  explosionClip: {fileID: 8300000, guid: 370e942abc7a52d2a90a3507cf7ea0dc, type: 3}
+  crackClip: {fileID: 8300000, guid: 85fbc6d7a2565829be4845c0e9f0e325, type: 3}
+  rumbleClip: {fileID: 8300000, guid: aed24c6039fe500db29e8749ad313802, type: 3}
+  crashClip: {fileID: 8300000, guid: d126529330e350acac2d21133eab4b2b, type: 3}
+  rushLoop: {fileID: 8300000, guid: bac6b72829d0522f9ef71a716fee475b, type: 3}
+  squeakClip: {fileID: 0}
+  chatterClip: {fileID: 8300000, guid: 2f72f84d4e67598a8821dc895c6ecdab, type: 3}
+  damPosition: {x: 215, y: -0.8, z: -19}
+  damWidth: 28
+  beaverCount: 5
+  mapMaxX: 330
+  seeDistance: 80
+  waveSpeed: 30
+  waveHeight: 9
+  floodLevel: 3
+  westEdge: -130
+--- !u!4 &158883726
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 158883724}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &160522735
 GameObject:
@@ -118980,10 +119051,10 @@ RectTransform:
   - {fileID: 1208078204}
   m_Father: {fileID: 50401393}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 150, y: -21}
+  m_SizeDelta: {x: 268, y: 26}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &466567846
 MonoBehaviour:
@@ -149383,6 +149454,58 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6046090048712670101, guid: bf1a024e76f38f84cb744d8e9f56b7ab, type: 3}
   m_PrefabInstance: {fileID: 590833234}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &591074874
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 591074876}
+  - component: {fileID: 591074875}
+  m_Layer: 0
+  m_Name: Villager Crowd
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &591074875
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 591074874}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2262beb5a4deb4468a7d9244d4e2dd3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Amusnet.NPC.VillagerCrowd
+  prefabs:
+  - {fileID: 8572329464265922395, guid: 8991bac56c0d5a249bed9a0a26a7bdf1, type: 3}
+  - {fileID: 1720444742855522748, guid: 6b43d58796768d1429607af17c9c1834, type: 3}
+  - {fileID: 154783664230809172, guid: a36b72603fe1943468d05aa304e94ac0, type: 3}
+  - {fileID: 917961403953543250, guid: e5fb44478920e90499768c1866a8de39, type: 3}
+  - {fileID: 8618799712958614860, guid: 15faa2dc3947060459376b00681def67, type: 3}
+  count: 8
+  clearRadius: 14
+--- !u!4 &591074876
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 591074874}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &591893230
 GameObject:
   m_ObjectHideFlags: 0
@@ -158309,10 +158432,10 @@ RectTransform:
   - {fileID: 2021593987}
   m_Father: {fileID: 50401393}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 150, y: -36}
+  m_SizeDelta: {x: 268, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &628058224
 MonoBehaviour:
@@ -557518,6 +557641,54 @@ MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 5033418826611131238, guid: 58777b70911a0084593f6197c89476aa, type: 3}
   m_PrefabInstance: {fileID: 1986466749}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1986976860
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1986976862}
+  - component: {fileID: 1986976861}
+  m_Layer: 0
+  m_Name: Task Pointers
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1986976861
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1986976860}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6817ba577ab562443af5fdb4d1d5c7cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Butterfly.UI.TaskPointers
+  range: 40
+  maxShown: 8
+  ringRadius: 0.2
+  iconSize: 26
+--- !u!4 &1986976862
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1986976860}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1993187486
 GameObject:
   m_ObjectHideFlags: 0
@@ -595306,3 +595477,6 @@ SceneRoots:
   - {fileID: 1062697971}
   - {fileID: 1631580343}
   - {fileID: 1451639961}
+  - {fileID: 591074876}
+  - {fileID: 1986976862}
+  - {fileID: 158883726}
