@@ -13,14 +13,15 @@ namespace Amusnet.World
     /// and they get angry and chase you; once you have lured them away from the fire a line of flames
     /// creeps across the ground to the nearest house. Two tasks go on the HUD task board:
     ///   1. "Lure the villager away from the campfire"
-    ///   2. The cottage catches fire and the fire spreads across the village while the bucket crew responds.
+    ///   2. "Fire is spreading to the house": the cottage catches fire. The villager runs for the
+    ///      bucket; keep them busy (fly in their face) until it has burned, or they put it out.
     /// Scene objects supply the camp, fire emitters, villagers and their door routes.
     /// </summary>
     public sealed class CampfireScenario : MonoBehaviour
     {
         public const string SceneName = "Village Night Campfire";
 
-        enum Phase { Tending, Startled, Chasing, Returning, Embers, Burning, Burned }
+        enum Phase { Tending, Startled, Chasing, Returning, Embers, Burning, Burned, Saved }
 
         [Header("Villager")]
         public float faceRadius = 1.8f;
@@ -43,16 +44,12 @@ namespace Amusnet.World
         [Header("Cottage fire")]
         public float burnSeconds = 20f;
         public int burnMessPoints = 40;
-        [Tooltip("Water needed to reach maximum temporary fire suppression.")]
+        [Tooltip("Water needed to put the fire out. The campfire tender contributes more than each helper.")]
         public float douseSeconds = 10f;
         [Tooltip("How long flying in the villager's face stalls their run to the cottage.")]
         public float stallSeconds = 1.2f;
         [Tooltip("Pause before the villager can be stalled again.")]
         public float stallCooldown = 3f;
-
-        [Header("Village fire")]
-        [SerializeField, Min(.1f)] float villageSpreadSpeed = 7f;
-        [SerializeField, Min(.1f)] float spreadDelay = 3f;
 
         const string LureTask = "campfire_lure";
         const string EmberTask = "campfire_embers";
@@ -68,9 +65,7 @@ namespace Amusnet.World
             public float responseDelay;
             [System.NonSerialized] public int animState;
             [System.NonSerialized] public float nextThrow;
-            [System.NonSerialized] public bool exited;
-            [System.NonSerialized] public BuildingFire target;
-            [System.NonSerialized] public Vector3 throwPosition;
+            [System.NonSerialized] public bool exited, arrived;
         }
 
         [Header("Scene objects")]
@@ -106,43 +101,14 @@ namespace Amusnet.World
             public NavMeshObstacle obstacle;
         }
 
-        sealed class BuildingFire
-        {
-            public Transform building;
-            public Bounds footprint, bounds;
-            public Renderer[] renderers;
-            public BuildingFire source;
-            public float spreadDistance = float.PositiveInfinity;
-            public float ignitionTime;
-            public float age, water, nextTint;
-            public Transform effects;
-            public ParticleSystem smoke;
-            public readonly List<FlameSpot> flames = new();
-            public bool trailStarted, finished;
-
-            public Vector3 Roof => new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
-        }
-
-        sealed class GroundEmber
-        {
-            public FlameSpot flame;
-            public float start;
-        }
-
         readonly List<(Transform building, Bounds footprint)> buildings = new();
-        readonly List<BuildingFire> villageFires = new();
-        readonly List<GroundEmber> villageEmbers = new();
-        BuildingFire cottageFire;
-        Transform villageEffects;
-        float villageFireTime;
-        int housesBurned;
         Renderer[] houseRenderers;
         MaterialPropertyBlock charBlock;
         Transform butterfly;
         Camera cam;
         Phase phase;
         float campGrow;
-        float nextStallAt, unattended, phaseTime, burned, bubbleUntil, stunUntil, nextTenderThrow;
+        float nextStallAt, unattended, phaseTime, douse, burned, bubbleUntil, stunUntil;
         bool carryingBucket, lureDone, grieving;
         int animState;
         Vector3 campFlameScale;
@@ -160,7 +126,6 @@ namespace Amusnet.World
         void Start()
         {
             cam = Camera.main;
-            FreezeAtNight();
             foreach (var entry in navigation)
             {
                 if (!entry.building || !entry.obstacle || !entry.obstacle.isActiveAndEnabled) continue;
@@ -172,7 +137,6 @@ namespace Amusnet.World
             }
             houseRenderers = house.GetComponentsInChildren<Renderer>();
             charBlock = new MaterialPropertyBlock();
-            PrepareVillageFires();
             campFlameScale = flames.localScale;
             campFlameRotation = flames.rotation;
             campLightRange = fireLight.range;
@@ -196,16 +160,6 @@ namespace Amusnet.World
             PostLureTask();
         }
 
-        // The weather cycles through day and rain: hold it at a dry night for this scenario.
-        void FreezeAtNight()
-        {
-            var weather = FindFirstObjectByType<WeatherSystem>();
-            if (!weather) return;
-            weather.startDay = 0.75f;
-            weather.dayLength = 1000000f;
-            weather.weatherPeriod = 1000000f;
-        }
-
         // ---------- loop ----------
 
         void Update()
@@ -222,11 +176,8 @@ namespace Amusnet.World
             UpdateBubble();
 
             bool annoyed = butterfly && Vector3.Distance(butterfly.position, head.position) < faceRadius;
-            if (villageEffects && (housesBurned < villageFires.Count || villageEmbers.Count > 0))
-            {
-                TickVillageFire(dt);
-                if (housesBurned < villageFires.Count) TickHelpers(dt);
-            }
+            if (phase == Phase.Burning) TickHouseFire(dt);
+            if (phase == Phase.Burning) TickHelpers(dt);
             if (Time.time < stunUntil) { Play("Watch"); return; }
 
             switch (phase)
@@ -243,9 +194,16 @@ namespace Amusnet.World
             if (phase == Phase.Burned && grieving) villager.position += Vector3.up * (Mathf.Abs(Mathf.Sin(Time.time * 13f)) * 0.05f); // sobbing
         }
 
+        // In a tree or flower hiding spot (ShelterState on the butterfly).
+        bool ButterflyHidden()
+        {
+            var shelter = butterfly.GetComponentInParent<Amusnet.World.ShelterState>();
+            return shelter != null && shelter.IsHidden;
+        }
+
         void UpdateTending()
         {
-            if (!butterfly || HidingZone.IsHidden(butterfly.position)) return;
+            if (!butterfly || ButterflyHidden()) return;
             Vector3 offset = butterfly.position - head.position;
             float distance = offset.magnitude;
             if (distance > sightDistance || Vector3.Angle(villager.forward, offset) > sightAngle * 0.5f) return;
@@ -272,7 +230,7 @@ namespace Amusnet.World
             float far = Vector3.Distance(villager.position, butterfly.position);
             MoveToward(flat, chaseSpeed, dt);
 
-            bool hidden = HidingZone.IsHidden(butterfly.position);
+            bool hidden = ButterflyHidden();
             if (far > loseInterestDistance || hidden || phaseTime > 25f)
             {
                 Say(hidden ? "Where did it go?" : "Bah!", Color.white, 1.6f);
@@ -322,7 +280,7 @@ namespace Amusnet.World
             phaseTime = 0f;
             groundFire.gameObject.SetActive(true);
             Say("The fire!", new Color(1f, 0.8f, 0.3f), 2f);
-            Post(EmberTask, $"Fire is spreading to the {PrettyName(house.name)}!", 0, villageFires.Count);
+            Post(EmberTask, $"Fire is spreading to the {PrettyName(house.name)}!", 0, Mathf.CeilToInt(burnSeconds));
         }
 
         void UpdateEmbers(float dt)
@@ -351,20 +309,19 @@ namespace Amusnet.World
 
         void StartHouseFire()
         {
-            phase = Phase.Burning; phaseTime = 0f; burned = 0f; carryingBucket = false; nextStallAt = 0f;
-            villageEffects = new GameObject("Village Fire Effects").transform;
-            villageEffects.SetParent(transform, false);
+            phase = Phase.Burning; phaseTime = 0f; burned = 0f; douse = 0f; carryingBucket = false; nextStallAt = 0f;
             houseFlameRoot.gameObject.SetActive(true);
             houseSmokeFx.transform.parent.gameObject.SetActive(true);
             houseLight.gameObject.SetActive(true);
-            Post(EmberTask, "Fire is spreading through the village", 0, villageFires.Count);
+            Post(EmberTask, "The house is on fire! Villagers are bringing water", 0, Mathf.CeilToInt(burnSeconds));
         }
 
         void TickHelpers(float dt)
         {
+            float rate = 0f;
             foreach (var h in helpers)
             {
-                if (!h.t || villageFireTime < h.responseDelay) continue;
+                if (!h.t || phaseTime < h.responseDelay) continue;
                 if (!h.exited)
                 {
                     // Only the short, authored doorway segment bypasses house avoidance.
@@ -375,42 +332,35 @@ namespace Amusnet.World
                     h.exited = Vector3.Distance(h.t.position, threshold) < 0.05f;
                     HelperPlay(h, "Walk");
                 }
-                else
+                else if (!h.arrived)
                 {
-                    if (h.target == null || h.target.finished)
-                    {
-                        h.target = NearestBurningHouse(h.t.position);
-                        if (h.target != null)
-                            h.throwPosition = h.target == cottageFire ? h.bucketStation.position : BucketPosition(h.target, h.t.position);
-                    }
-                    if (h.target == null) { HelperPlay(h, "Watch"); continue; }
-                    Vector3 position = OutsideBuildings(h.throwPosition);
-                    if (FlatDistance(h.t.position, position) >= .35f)
-                    {
-                        StepAroundBuildings(h.t, position, bucketRunSpeed * dt);
-                        HelperPlay(h, "Walk");
-                    }
+                    Vector3 target = OutsideBuildings(h.bucketStation.position);
+                    Vector3 to = Vector3.ProjectOnPlane(target - h.t.position, Vector3.up);
+                    if (to.magnitude < 0.3f) h.arrived = true;
                     else
                     {
-                        FaceTarget(h.t, h.target == cottageFire ? houseTop : h.target.Roof);
-                        HelperPlay(h, "Watch");
-                        h.target.water = Mathf.Min(WaterCapacity, h.target.water + .35f * dt);
-                        h.nextThrow -= dt;
-                        if (h.nextThrow <= 0f)
-                        {
-                            Throw(h.t, h.target == cottageFire ? houseTop : h.target.Roof);
-                            h.nextThrow = Random.Range(.9f, 1.4f);
-                        }
+                        StepAroundBuildings(h.t, target, bucketRunSpeed * dt);
+                        HelperPlay(h, "Walk");
                     }
+                }
+                else
+                {
+                    FaceTarget(h.t, houseTop);
+                    HelperPlay(h, "Watch");
+                    rate += 0.20f;
+                    h.nextThrow -= dt;
+                    if (h.nextThrow <= 0f) { Throw(h); h.nextThrow = Random.Range(0.9f, 1.4f); }
                 }
                 Ground(h.t);
             }
+            douse += rate * dt;
+            if (douse >= douseSeconds) PutOut();
         }
 
-        void Throw(Transform actor, Vector3 roofTarget)
+        void Throw(Helper h)
         {
-            Vector3 from = actor.position + Vector3.up * 1.3f + actor.forward * 0.5f;
-            Vector3 target = roofTarget + Vector3.down * 0.8f + Random.insideUnitSphere * 0.8f;
+            Vector3 from = h.t.position + Vector3.up * 1.3f + h.t.forward * 0.5f;
+            Vector3 target = houseTop + Vector3.down * 0.8f + Random.insideUnitSphere * 0.8f;
             const float T = 0.8f, g = 9.81f;
             Vector3 flat = target - from; float dy = flat.y; flat.y = 0f;
             for (int i = 0; i < 22; i++)
@@ -467,13 +417,9 @@ namespace Amusnet.World
                 }
                 else if (MoveToward(houseDoor, bucketRunSpeed, dt))
                 {
-                    cottageFire.water = Mathf.Min(WaterCapacity, cottageFire.water + dt);
+                    douse += dt;
                     Play("Watch");
-                    if (Time.time >= nextTenderThrow)
-                    {
-                        Throw(villager, houseTop);
-                        nextTenderThrow = Time.time + 1.1f;
-                    }
+                    if (douse >= douseSeconds) { PutOut(); return; }
                 }
             }
             else FaceTarget(villager, houseTop);
@@ -491,211 +437,15 @@ namespace Amusnet.World
             }
         }
 
-        float WaterCapacity => Mathf.Max(.1f, douseSeconds);
-        float BurnDuration => Mathf.Max(.1f, burnSeconds);
-
-        void PrepareVillageFires()
-        {
-            var included = new HashSet<Transform>();
-            foreach (var entry in buildings)
-            {
-                if (!included.Add(entry.building) || entry.building == house) continue;
-                var renderers = entry.building.GetComponentsInChildren<Renderer>();
-                if (renderers.Length == 0) continue;
-                Bounds bounds = renderers[0].bounds;
-                foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
-                villageFires.Add(new BuildingFire
-                {
-                    building = entry.building, footprint = entry.footprint, bounds = bounds, renderers = renderers
-                });
-            }
-
-            cottageFire = new BuildingFire { building = house, ignitionTime = 0f };
-            var footprint = buildings.Find(entry => entry.building == house);
-            cottageFire.footprint = footprint.building ? footprint.footprint : new Bounds(house.position, Vector3.zero);
-            villageFires.Insert(0, cottageFire);
-
-            // Connect each unlinked house through the nearest linked neighbor, including across gaps between blocks.
-            var scheduled = new HashSet<BuildingFire>();
-            for (BuildingFire source = cottageFire; source != null;)
-            {
-                scheduled.Add(source);
-                BuildingFire next = null;
-                foreach (var target in villageFires)
-                {
-                    if (scheduled.Contains(target)) continue;
-                    float distance = FlatDistance(source.footprint.center, target.footprint.center);
-                    if (distance < target.spreadDistance) { target.spreadDistance = distance; target.source = source; }
-                    if (next == null || target.spreadDistance < next.spreadDistance) next = target;
-                }
-                if (next != null)
-                    next.ignitionTime = next.source.ignitionTime + Mathf.Max(.1f, spreadDelay) +
-                        next.spreadDistance / Mathf.Max(.1f, villageSpreadSpeed);
-                source = next;
-            }
-        }
-
-        void TickVillageFire(float dt)
-        {
-            villageFireTime += dt;
-            if (!cottageFire.finished) TickHouseFire(dt);
-
-            foreach (var fire in villageFires)
-            {
-                if (fire == cottageFire || fire.finished) continue;
-                float start = fire.source.ignitionTime + Mathf.Max(.1f, spreadDelay);
-                if (!fire.trailStarted && villageFireTime >= start)
-                {
-                    fire.trailStarted = true;
-                    StartGroundTrail(fire, start);
-                }
-                if (villageFireTime < fire.ignitionTime) continue;
-                if (!fire.effects) LightBuilding(fire);
-                TickBuilding(fire, dt);
-            }
-
-            for (int i = villageEmbers.Count - 1; i >= 0; i--)
-            {
-                var ember = villageEmbers[i];
-                float age = villageFireTime - ember.start;
-                if (age < 0f) continue;
-                if (!ember.flame.transform.gameObject.activeSelf) ember.flame.transform.gameObject.SetActive(true);
-                float strength = Mathf.SmoothStep(0f, 1f, age / .5f) *
-                    (1f - Mathf.SmoothStep(0f, 1f, (age - 1.1f) / 2f));
-                SetFlameStrength(ember.flame, strength, strength);
-                if (age < 4f) continue;
-                Destroy(ember.flame.transform.gameObject);
-                villageEmbers.RemoveAt(i);
-            }
-        }
-
-        void StartGroundTrail(BuildingFire fire, float start)
-        {
-            if (groundFlames.Count == 0) return;
-            Vector3 from = fire.source.footprint.center, to = fire.footprint.center;
-            Vector3 side = Vector3.Cross(Vector3.up, (to - from).normalized);
-            int count = Mathf.Clamp(Mathf.CeilToInt(FlatDistance(from, to) / 2.8f), 3, 20);
-            for (int i = 1; i < count; i++)
-            {
-                float t = i / (float)count;
-                Vector3 point = Vector3.Lerp(from, to, t) + side * Mathf.Sin(t * 11f) * .75f;
-                if ((OutsideBuildings(point) - point).sqrMagnitude > .01f) continue;
-                var flame = CopyFlame(groundFlames[0], villageEffects, Snap(point) + Vector3.up * .06f, 0f, .85f);
-                flame.transform.gameObject.SetActive(false);
-                villageEmbers.Add(new GroundEmber { flame = flame, start = Mathf.Lerp(start, fire.ignitionTime, t) });
-            }
-        }
-
-        void LightBuilding(BuildingFire fire)
-        {
-            fire.effects = new GameObject("Fire - " + fire.building.name).transform;
-            fire.effects.SetParent(villageEffects, false);
-            fire.effects.position = fire.bounds.center;
-            if (houseFlames.Count > 0)
-            {
-                Vector3 center = fire.bounds.center, extents = fire.bounds.extents;
-                Vector3 near = (fire.source.footprint.center - fire.footprint.center).normalized;
-                float baseY = fire.bounds.min.y + extents.y * .35f;
-                Vector3 wall = center + new Vector3(near.x * extents.x * .85f, baseY - center.y, near.z * extents.z * .85f);
-                fire.flames.Add(CopyFlame(houseFlames[0], fire.effects, wall, 0f, .95f));
-                for (int i = 0; i < 4; i++)
-                {
-                    float x = i % 2 == 0 ? -.62f : .62f;
-                    float z = i < 2 ? -.64f : .64f;
-                    Vector3 eaves = center + Vector3.Scale(extents, new Vector3(x, .32f, z));
-                    fire.flames.Add(CopyFlame(houseFlames[0], fire.effects, eaves, .12f + i * .10f, 1.05f));
-                }
-                fire.flames.Add(CopyFlame(houseFlames[0], fire.effects, fire.Roof, .50f, 1.35f));
-            }
-            fire.smoke = Instantiate(houseSmokeFx, fire.Roof, Quaternion.identity, fire.effects);
-            fire.smoke.gameObject.SetActive(true);
-            fire.smoke.Play(false);
-        }
-
-        FlameSpot CopyFlame(FlameSpot source, Transform parent, Vector3 position, float progress, float scale)
-        {
-            var clone = Instantiate(source.transform, position, source.transform.rotation, parent);
-            var copy = new FlameSpot
-            {
-                transform = clone,
-                restScale = source.restScale * scale,
-                ignitionProgress = progress,
-                layers = clone.GetComponentsInChildren<ParticleSystem>(true),
-                rates = source.rates
-            };
-            SetFlameStrength(copy, 0f, 0f);
-            return copy;
-        }
-
-        float AdvanceBurn(BuildingFire fire, ref float age, float dt)
-        {
-            fire.water = Mathf.MoveTowards(fire.water, 0f, .25f * dt);
-            float water = fire.water / WaterCapacity;
-            age += dt * (1f - .45f * water);
-            return 1f - .65f * water;
-        }
-
-        void TickBuilding(BuildingFire fire, float dt)
-        {
-            float strength = AdvanceBurn(fire, ref fire.age, dt);
-            float progress = Mathf.Clamp01(fire.age / BurnDuration);
-            foreach (var flame in fire.flames)
-            {
-                float growth = Mathf.SmoothStep(0f, 1f, (progress - flame.ignitionProgress) / .18f);
-                float flicker = Mathf.Lerp(.8f, 1.2f, Mathf.PerlinNoise(flame.ignitionProgress * 20f, fire.age * 5f));
-                SetFlameStrength(flame, growth, growth * flicker * strength);
-            }
-            var smoke = fire.smoke.emission;
-            smoke.rateOverTime = smokeRate * Mathf.Lerp(.4f, 2.4f, progress) * strength;
-            if (fire.age >= fire.nextTint || progress >= 1f)
-            {
-                TintBuilding(fire.renderers, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.27f, .95f, progress)));
-                fire.nextTint = fire.age + .25f;
-            }
-            if (progress < 1f) return;
-            foreach (var particles in fire.effects.GetComponentsInChildren<ParticleSystem>())
-                particles.Stop(false, ParticleSystemStopBehavior.StopEmitting);
-            Destroy(fire.effects.gameObject, 7f);
-            CountBurned(fire);
-        }
-
-        BuildingFire NearestBurningHouse(Vector3 position)
-        {
-            BuildingFire nearest = null;
-            float distance = float.PositiveInfinity;
-            foreach (var fire in villageFires)
-            {
-                if (fire.finished || villageFireTime < fire.ignitionTime) continue;
-                float current = FlatDistance(position, fire.footprint.center);
-                if (current >= distance) continue;
-                nearest = fire;
-                distance = current;
-            }
-            return nearest;
-        }
-
-        static Vector3 BucketPosition(BuildingFire fire, Vector3 position)
-        {
-            Bounds footprint = fire.footprint;
-            Vector3 wall = new Vector3(Mathf.Clamp(position.x, footprint.min.x, footprint.max.x), position.y,
-                Mathf.Clamp(position.z, footprint.min.z, footprint.max.z));
-            Vector3 outward = wall - new Vector3(footprint.center.x, wall.y, footprint.center.z);
-            return wall + outward.normalized * .6f;
-        }
-
-        static float FlatDistance(Vector3 a, Vector3 b)
-        {
-            b.y = a.y;
-            return Vector3.Distance(a, b);
-        }
-
+        // The cottage fire: grows and counts down on its own clock, independent of the villager and the butterfly.
         void TickHouseFire(float dt)
         {
-            float dousedFactor = AdvanceBurn(cottageFire, ref burned, dt);
-            var intensity = Mathf.Clamp01(burned / BurnDuration);
+            burned += dt;
+            var intensity = Mathf.Clamp01(burned / burnSeconds);
+            float dousedFactor = 1f - 0.7f * Mathf.Clamp01(douse / douseSeconds);
             foreach (var flame in houseFlames)
             {
-                float growth = Mathf.SmoothStep(0f, 1f, (intensity - flame.ignitionProgress) / .13f);
+                float growth = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((burned - burnSeconds * flame.ignitionProgress) / Mathf.Max(0.1f, burnSeconds * 0.13f)));
                 float flicker = Mathf.Lerp(0.75f, 1.25f, Mathf.PerlinNoise(flame.ignitionProgress * 20f, burned * 5f));
                 SetFlameStrength(flame, growth, growth * flicker * dousedFactor);
             }
@@ -709,17 +459,30 @@ namespace Amusnet.World
             smoke.rateOverTime = smokeRate * Mathf.Lerp(0.4f, 4.2f, intensity) * dousedFactor;
             houseLight.transform.position = Vector3.Lerp(ignitionPoint, houseTop, intensity) + Vector3.up;
             houseLight.intensity = (houseLightIntensity + 17f * intensity) * dousedFactor * Mathf.Lerp(0.8f, 1.2f, Mathf.PerlinNoise(burned * 9f, 1f));
-            if (burned >= cottageFire.nextTint)
-            {
-                TintBuilding(houseRenderers, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.30f, .95f, intensity)));
-                cottageFire.nextTint = burned + .25f;
-            }
-            if (burned >= BurnDuration) Burn();
+            TintHouse(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.30f, 0.95f, intensity)));
+            TaskPanel.Progress(EmberTask, Mathf.FloorToInt(burned));
+            fallbackLine = $"The cottage is burning {Mathf.FloorToInt(burned)}/{Mathf.CeilToInt(burnSeconds)}";
+            if (burned >= burnSeconds) Burn();
         }
 
         void ClearGroundFire()
         {
             groundFire.gameObject.SetActive(false);
+        }
+
+        void PutOut()
+        {
+            ClearGroundFire();
+            Say("Phew!", Color.white, 2f);
+            TaskPanel.Complete(EmberTask);
+            fallbackLine = "";
+            StopBucketCrew();
+            houseFlameRoot.gameObject.SetActive(false);
+            houseSmokeFx.transform.parent.gameObject.SetActive(false);
+            houseLight.gameObject.SetActive(false);
+            if (carryingBucket) { bucket.position = bucketSpot + Vector3.up * 0.22f; carryingBucket = false; }
+            // The scenario ends here.
+            phase = Phase.Saved; phaseTime = 0f;
         }
 
         // After the mission: the villager walks to his cottage, stands beside it and cries.
@@ -867,43 +630,27 @@ namespace Amusnet.World
             ClearGroundFire();
             phase = Phase.Burned;
             Say("Noooo!", new Color(1f, 0.35f, 0.25f), 4f);
+            TaskPanel.Complete(EmberTask);
+            fallbackLine = "";
             var mess = FindFirstObjectByType<MessManager>();
             if (mess) mess.AddMess(burnMessPoints);
-            TintBuilding(houseRenderers, 1f);
-            if (carryingBucket) bucket.position = bucketSpot + Vector3.up * .22f;
+            TintHouse(1f);
             carryingBucket = false;
-            CountBurned(cottageFire);
+            StopBucketCrew();
             StartCoroutine(FinishBurn());
         }
 
-        void CountBurned(BuildingFire fire)
+        void TintHouse(float amount)
         {
-            fire.finished = true;
-            housesBurned++;
-            TaskPanel.Progress(EmberTask, housesBurned);
-            fallbackLine = $"Houses burned: {housesBurned}/{villageFires.Count}";
-            if (housesBurned < villageFires.Count) return;
-            StopBucketCrew();
-            fallbackLine = "";
-        }
-
-        void TintBuilding(Renderer[] renderers, float amount)
-        {
-            foreach (var renderer in renderers)
+            foreach (var renderer in houseRenderers)
             {
-                if (!renderer) continue;
-                var materials = renderer.sharedMaterials;
-                for (int i = 0; i < materials.Length; i++)
-                {
-                    var material = materials[i];
-                    if (!material) continue;
-                    string color = material.HasProperty("_BaseColor") ? "_BaseColor" : "_Color";
-                    if (!material.HasProperty(color)) continue;
-                    renderer.GetPropertyBlock(charBlock, i);
-                    if (charBlock.isEmpty) renderer.GetPropertyBlock(charBlock);
-                    charBlock.SetColor(color, Color.Lerp(material.GetColor(color), new Color(0.11f, 0.08f, 0.06f), amount));
-                    renderer.SetPropertyBlock(charBlock, i);
-                }
+                var material = renderer.sharedMaterial;
+                if (!material) continue;
+                string color = material.HasProperty("_BaseColor") ? "_BaseColor" : "_Color";
+                if (!material.HasProperty(color)) continue;
+                renderer.GetPropertyBlock(charBlock);
+                charBlock.SetColor(color, Color.Lerp(material.GetColor(color), new Color(0.11f, 0.08f, 0.06f), amount));
+                renderer.SetPropertyBlock(charBlock);
             }
         }
 

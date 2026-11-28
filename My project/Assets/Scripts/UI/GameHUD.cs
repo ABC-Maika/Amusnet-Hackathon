@@ -20,7 +20,7 @@ public class GameHUD : MonoBehaviour
     GameFlow flow;
     SettingsPanel settings;
     VisualElement hud, pauseScreen, settingsScreen, winScreen, loseScreen, fade, messFill;
-    Label messValue, predatorValue, messMultiplier, coverStatus, toast;
+    Label messValue, predatorValue, messMultiplier, coverStatus, toast, activityPrompt;
     RadialMeter predatorMeter;
     float mess, multiplier = 1f, predator, safeUntil, toastUntil;
     bool wasHidden, chasedWhileHidden;
@@ -84,12 +84,37 @@ public class GameHUD : MonoBehaviour
         return boostTexts[seconds] ??= $"Speed boost {seconds}s";
     }
 
+    /// <summary>Sets the game-over screen's title and line (e.g. who ate the butterfly).</summary>
+    public void SetLoseText(string title, string line)
+    {
+        var root = GetComponent<UIDocument>().rootVisualElement;
+        if (root.Q<Label>("loseTitle") is { } t) t.text = title;
+        if (root.Q<Label>("loseLine") is { } l) l.text = line;
+    }
+
+    /// <summary>Sets the win screen's kicker, two title lines and line (e.g. the meteorite ending).</summary>
+    public void SetWinText(string kicker, string title, string title2, string line)
+    {
+        var root = GetComponent<UIDocument>().rootVisualElement;
+        if (root.Q<Label>("winKicker") is { } k) k.text = kicker;
+        if (root.Q<Label>("winTitle") is { } t) t.text = title;
+        if (root.Q<Label>("winTitle2") is { } t2) { t2.text = title2; t2.style.display = string.IsNullOrEmpty(title2) ? DisplayStyle.None : DisplayStyle.Flex; }
+        if (root.Q<Label>("winLine") is { } l) l.text = line;
+    }
+
     /// <summary>Shows a short message above the bottom of the screen.</summary>
     public void Toast(string text, float seconds = 3f)
     {
         toast.text = text;
         toast.RemoveFromClassList("hud-toast--off");
         toastUntil = Time.unscaledTime + seconds;
+    }
+
+    public void SetActivityPrompt(string text)
+    {
+        if (activityPrompt == null) return;
+        activityPrompt.text = text;
+        activityPrompt.EnableInClassList("hud-toast--off", string.IsNullOrEmpty(text));
     }
 
     /// <param name="percent">Predator percentage, 0..100.</param>
@@ -129,6 +154,7 @@ public class GameHUD : MonoBehaviour
         messMultiplier = root.Q<Label>("messMultiplier");
         coverStatus = root.Q<Label>("coverStatus");
         toast = root.Q<Label>("toast");
+        activityPrompt = root.Q<Label>("activityPrompt");
 
         settings = new SettingsPanel(settingsScreen);
         settings.BackClicked += CloseSettings;
@@ -165,10 +191,10 @@ public class GameHUD : MonoBehaviour
     void Update()
     {
         // Hidden on the menu and while the win cinematic plays (WinPending has no event, so check each frame).
-        hud.EnableInClassList("hud--off", flow.Current == GameFlow.State.Menu || flow.WinPending);
+        hud.EnableInClassList("hud--off", flow.Current == GameFlow.State.Menu || flow.WinPending || flow.ActivityActive);
         if (toastUntil > 0f && Time.unscaledTime > toastUntil) { toastUntil = 0f; toast.AddToClassList("hud-toast--off"); }
 
-        if (leaving || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
+        if (leaving || flow.ActivityActive || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
         if (settingsScreen.ClassListContains("is-shown")) settings.Back();
         else if (flow.Current is GameFlow.State.Playing or GameFlow.State.Paused) flow.TogglePause();
     }

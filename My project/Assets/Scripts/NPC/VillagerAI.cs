@@ -19,6 +19,11 @@ namespace Amusnet.NPC
         [SerializeField] private Vector3 restSpot;
         [SerializeField] private float hearingRadius = 12f;
         [SerializeField] private float chaseRadius = 9f;
+        [SerializeField, Tooltip("Rest breaks wander to a random spot this far around the rest spot, so the village feels alive.")]
+        private float wanderRadius = 7f;
+        [SerializeField, Tooltip("Rest breaks often head for a random spot anywhere in the village instead of staying near home.")]
+        private bool roamVillage = true;
+        [SerializeField, Range(0f, 1f)] private float roamChance = .75f;
 
         public Activity CurrentActivity { get; private set; }
         private NavMeshAgent agent;
@@ -34,6 +39,8 @@ namespace Amusnet.NPC
         private float remaining;
         private float repathIn;
         private bool nextWork = true;
+        private NavMeshPath roamPath;
+        private VillagerDailyRoutine dailyRoutine;
 
         [Header("Anger tools")]
         [SerializeField, Tooltip("Seconds between 'Got you!' and the swing.")] private float swingWindUp = .45f;
@@ -46,29 +53,65 @@ namespace Amusnet.NPC
         private float swingAt, nextTrapAt;
         private int liveTraps;
 
+        // Animator states, looked up once (a rig missing one falls back to "Watch").
+        private static readonly int WalkState = Animator.StringToHash("Base Layer.Walk");
+        private static readonly int WatchState = Animator.StringToHash("Base Layer.Watch");
+        private int startleState, sortState, protestState;
+
+        /// <summary>Villagers only react to the butterfly during live play (not on menus, while paused, in the win cinematic or after the run).</summary>
+        private static bool Live => !GameFlow.Instance || GameFlow.Instance.IsRunning;
+
         private void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
+            roamPath = new NavMeshPath();
+            if (!mess) mess = FindAnyObjectByType<MessManager>(); // spawned villagers live in a different scene from the scorekeeper
             shelter = mess.GetComponent<ShelterState>();
             gust = mess.GetComponent<WingGust>();
             view = Camera.main;
             modelPosition = animator.transform.localPosition;
             modelRotation = animator.transform.localRotation;
+            startleState = StateOr("Base Layer.Startle");
+            sortState = StateOr("Base Layer.Sort goods");
+            protestState = StateOr("Base Layer.Protest");
+
+            if (TryGetComponent(out dailyRoutine) && dailyRoutine.enabled)
+                dailyRoutine.Bind(animator);
+            else
+                dailyRoutine = null;
         }
 
-        private void OnEnable() => mess.MessCreated += Notice;
-        private void OnDisable() => mess.MessCreated -= Notice;
+        private int StateOr(string path)
+        {
+            int hash = Animator.StringToHash(path);
+            return !expressiveRig || animator.HasState(0, hash) ? hash : WatchState;
+        }
+
+        private void OnEnable()
+        {
+            mess.MessCreated += Notice;
+            AngerLevels.TierChanged += OnTierChanged;
+        }
+
+        private void OnDisable()
+        {
+            mess.MessCreated -= Notice;
+            AngerLevels.TierChanged -= OnTierChanged;
+        }
+
+        // A villager mid-chase picks up the new tool as soon as the village gets angrier.
+        private void OnTierChanged(AngerTier tier, AngerTier previous) => UpdateToolVisibility();
 
         private void Start()
         {
             if (!agent.isOnNavMesh && NavMesh.SamplePosition(transform.position, out var closest, 2f, agent.areaMask))
                 agent.Warp(closest.position);
-            SetActivity(Activity.Idle, 1.1f);
+            SetActivity(Activity.Idle, dailyRoutine ? dailyRoutine.FirstDeparture : 1.1f);
         }
 
         private void Notice(Interactable source, int amount)
         {
-            if (!agent.isOnNavMesh || !source
+            if (!Live || !agent.isOnNavMesh || !source
                 || (source.transform.position - transform.position).sqrMagnitude > HearingRadius * HearingRadius) return;
             if (expressiveRig && Time.time >= takeNoticeAfter)
             {
@@ -83,6 +126,8 @@ namespace Amusnet.NPC
         private void Update()
         {
             if (!agent.isOnNavMesh) return;
+            // Outside live play nobody keeps hunting the butterfly: back to the everyday routine.
+            if (!Live && CurrentActivity is Activity.Investigating or Activity.Chasing) SetActivity(Activity.Idle, 2f);
             remaining -= Time.deltaTime;
             switch (CurrentActivity)
             {
@@ -91,9 +136,25 @@ namespace Amusnet.NPC
                 case Activity.Complaining:
                     if (CurrentActivity == Activity.Complaining && mess)
                         TurnTowards(mess.transform.position);
+                    if (dailyRoutine && dailyRoutine.AtStop)
+                        TurnTowards(dailyRoutine.LookAt);
                     if (remaining <= 0f) BeginRoutine();
                     break;
                 case Activity.Walking:
+                    if (dailyRoutine)
+                    {
+                        if (dailyRoutine.HasArrived(agent))
+                        {
+                            SetActivity(dailyRoutine.IsRestStop ? Activity.Idle : Activity.Working, dailyRoutine.StopDuration);
+                            dailyRoutine.Arrive();
+                        }
+                        else if (remaining <= 0f)
+                        {
+                            dailyRoutine.SkipStop();
+                            SetActivity(Activity.Idle, 1f);
+                        }
+                        break;
+                    }
                     if (Arrived() || remaining <= 0f)
                     {
                         SetActivity(nextWork ? Activity.Working : Activity.Idle, nextWork ? 3.5f : 2.4f);
@@ -118,7 +179,8 @@ namespace Amusnet.NPC
                         if (Time.time >= swingAt) Swing();
                         break;
                     }
-                    if (CanSeeButterfly())
+                    bool sees = CanSeeButterfly(); // one line-of-sight check per frame
+                    if (sees)
                     {
                         Vector3 offset = mess.transform.position - transform.position;
                         TryPlaceTrap();
@@ -140,7 +202,7 @@ namespace Amusnet.NPC
                             }
                         }
                     }
-                    if (remaining <= 0f || !CanSeeButterfly())
+                    if (remaining <= 0f || !sees)
                     {
                         SetActivity(Activity.Complaining, 2.4f);
                         break;
@@ -161,6 +223,8 @@ namespace Amusnet.NPC
             CurrentActivity = activity;
             remaining = seconds;
             swingAt = 0f;
+            if (activity is Activity.Investigating or Activity.Chasing or Activity.Complaining)
+                dailyRoutine?.Interrupt();
             bool travelling = activity is Activity.Walking or Activity.Investigating or Activity.Chasing;
             if (agent.isOnNavMesh)
             {
@@ -263,10 +327,53 @@ namespace Amusnet.NPC
             private void OnDestroy() { if (owner) owner.liveTraps--; }
         }
 
+        /// <summary>Sets where a spawned villager works and rests.</summary>
+        public void SetHome(Vector3 position) => workplace = restSpot = position;
+
+        // A random walkable spot anywhere on the terrain; false when the NavMesh has none nearby.
+        private bool RandomVillageSpot(out Vector3 spot)
+        {
+            spot = default;
+            var terrain = Terrain.activeTerrain;
+            if (!terrain) return false;
+            Vector3 origin = terrain.transform.position, size = terrain.terrainData.size;
+            for (int i = 0; i < 6; i++)
+            {
+                var p = origin + new Vector3(Random.value * size.x, 0f, Random.value * size.z);
+                p.y = terrain.SampleHeight(p) + origin.y;
+                // Only spots with a full walkable route from here (the NavMesh has cut-off islands).
+                if (NavMesh.SamplePosition(p, out var hit, 6f, agent.areaMask) && NavMesh.CalculatePath(transform.position, hit.position, agent.areaMask, roamPath)
+                    && roamPath.status == NavMeshPathStatus.PathComplete) { spot = hit.position; return true; }
+            }
+            return false;
+        }
+
         private void BeginRoutine()
         {
             SetActivity(Activity.Walking, 12f);
-            if (!WalkTo(nextWork ? workplace : restSpot))
+            if (dailyRoutine)
+            {
+                if (dailyRoutine.TryDepart(agent, out float travelTime)) remaining = travelTime;
+                else SetActivity(Activity.Idle, 2f);
+                return;
+            }
+
+            Vector3 spot = restSpot;
+            if (!nextWork)
+            {
+                if (roamVillage && Random.value < roamChance && RandomVillageSpot(out var far))
+                {
+                    spot = far;
+                    // Long walks need longer than the default timeout (flat distance at stroll speed, with slack).
+                    remaining = Mathf.Max(remaining, Vector3.ProjectOnPlane(far - transform.position, Vector3.up).magnitude / 1.65f * 1.5f + 4f);
+                }
+                else
+                {
+                    Vector2 r = Random.insideUnitCircle * wanderRadius;
+                    spot += new Vector3(r.x, 0f, r.y);
+                }
+            }
+            if (!WalkTo(nextWork ? workplace : spot) && !(!nextWork && WalkTo(restSpot)))
                 SetActivity(Activity.Idle, 1f);
         }
 
@@ -278,7 +385,8 @@ namespace Amusnet.NPC
             return agent.SetDestination(target);
         }
 
-        private bool Arrived() => !agent.pathPending && (transform.position - target).sqrMagnitude < .7f;
+        // Flat distance: the agent's base offset must not stop a villager from ever arriving.
+        private bool Arrived() => !agent.pathPending && Vector3.ProjectOnPlane(transform.position - target, Vector3.up).sqrMagnitude < .7f;
 
         private bool CanSeeButterfly()
         {
@@ -303,19 +411,18 @@ namespace Amusnet.NPC
             if (expressiveRig)
             {
                 bool startled = Time.time < startledUntil;
-                string pose = startled ? "Startle" : CurrentActivity switch
+                int state = startled ? startleState : CurrentActivity switch
                 {
-                    Activity.Working => "Sort goods",
-                    Activity.Complaining => "Protest",
-                    _ => speed > .15f ? "Walk" : "Watch"
+                    Activity.Working => sortState,
+                    Activity.Complaining => protestState,
+                    _ => speed > .15f ? WalkState : WatchState
                 };
-                int state = Animator.StringToHash("Base Layer." + pose);
                 if (state != motion)
                 {
                     animator.CrossFadeInFixedTime(state, startled ? .07f : .16f);
                     motion = state;
                 }
-                animator.speed = pose == "Walk" ? Mathf.Clamp(speed / 1.65f, .5f, 2f) : 1f;
+                animator.speed = state == WalkState ? Mathf.Clamp(speed / 1.65f, .5f, 2f) : 1f;
                 if (view) bubble.transform.rotation = view.transform.rotation;
                 return;
             }

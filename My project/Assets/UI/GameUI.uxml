@@ -13,7 +13,6 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:Label name="messValue" text="0%" class="mess-value" />
-                <ui:Label name="messMultiplier" text="×1" class="mess-mult mess-mult--off" />
             </ui:VisualElement>
             <ui:VisualElement name="predator" class="hud-card predator" picking-mode="Ignore">
                 <b:RadialMeter name="predatorMeter" class="predator-meter" picking-mode="Ignore"
@@ -22,8 +21,10 @@
                 </b:RadialMeter>
                 <ui:Label text="PREDATOR" class="hud-caption" />
             </ui:VisualElement>
+            <ui:Label name="messMultiplier" text="×1" class="mess-mult mess-mult--off" />
             <ui:Label name="coverStatus" text="" class="cover-status cover-status--off" />
             <ui:Label name="toast" text="" class="hud-toast hud-toast--off" />
+            <ui:Label name="activityPrompt" class="hud-toast hud-toast--off activity-prompt" picking-mode="Ignore" />
             <ui:Label text="Esc to pause" class="hud-hint" />
         </ui:VisualElement>
 
@@ -66,10 +67,10 @@
         <ui:VisualElement name="winScreen" class="screen screen--scrim side-screen end-screen end-screen--win hidden">
             <b:MenuScrim class="side-scrim" picking-mode="Ignore" />
             <ui:VisualElement class="side-column" picking-mode="Ignore">
-                <ui:Label text="VICTORY" class="kicker end-kicker reveal" />
-                <ui:Label text="The village" class="display-title reveal delay-1" />
-                <ui:Label text="is empty" class="display-title reveal delay-1" />
-                <ui:Label text="Nature takes back what was hers." class="lede reveal delay-2" />
+                <ui:Label name="winKicker" text="VICTORY" class="kicker end-kicker reveal" />
+                <ui:Label name="winTitle" text="The village" class="display-title reveal delay-1" />
+                <ui:Label name="winTitle2" text="is empty" class="display-title reveal delay-1" />
+                <ui:Label name="winLine" text="Nature takes back what was hers." class="lede reveal delay-2" />
                 <ui:VisualElement class="side-buttons" picking-mode="Ignore">
                     <ui:VisualElement class="reveal delay-3" picking-mode="Ignore">
                         <ui:VisualElement class="pbtn-wrap pbtn-wrap--primary">
@@ -93,8 +94,8 @@
             <b:MenuScrim class="side-scrim" picking-mode="Ignore" />
             <ui:VisualElement class="side-column" picking-mode="Ignore">
                 <ui:Label text="GAME OVER" class="kicker end-kicker reveal" />
-                <ui:Label text="Caught!" class="display-title reveal delay-1" />
-                <ui:Label text="The rebellion will remember your flight." class="lede reveal delay-2" />
+                <ui:Label name="loseTitle" text="Caught!" class="display-title reveal delay-1" />
+                <ui:Label name="loseLine" text="The rebellion will remember your flight." class="lede reveal delay-2" />
                 <ui:VisualElement class="side-buttons" picking-mode="Ignore">
                     <ui:VisualElement class="reveal delay-3" picking-mode="Ignore">
                         <ui:VisualElement class="pbtn-wrap pbtn-wrap--primary">
