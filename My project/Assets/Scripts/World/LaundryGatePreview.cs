@@ -193,7 +193,9 @@ namespace Amusnet.World
         private void OnGUI()
         {
             // Preview-scene hints only: the real game (which has a GameFlow) shows none.
-            if (GameFlow.Instance != null) return;
+            if (!laundry.ShowPreviewHints) return;
+            var mutantGoat = MutantGoatQuest.GetActive(gameObject.scene);
+            if (GameFlow.Instance != null || (mutantGoat && mutantGoat.IsShowingCinematic)) return;
             string hint = phase switch
             {
                 Phase.Waiting => "Press R to start rain for this preview.",

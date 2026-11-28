@@ -55,6 +55,7 @@ namespace Amusnet.World
         }
 
         internal Vector3 GoatPosition => goat.position;
+        internal bool IsShowingCinematic => cinematicCamera;
 
         internal bool IsGoatNear(Vector3 point, bool alreadyFleeing)
         {
@@ -97,6 +98,9 @@ namespace Amusnet.World
         private ButterflyController butterfly;
         private Pose returnCameraPose;
         private Vector3 orbitDirection;
+        private Vector3 shotPosition;
+        private bool shotStarted;
+        private GUIStyle promptStyle;
         private float cinematicElapsed;
         private float impactShake;
         private GoatLaundryPreview laundry;
@@ -235,19 +239,51 @@ namespace Amusnet.World
             }
 
             float reveal = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(cinematicElapsed / GrowthDuration));
-            Vector3 direction = Quaternion.Euler(0f, cinematicElapsed * 10f, 0f) * orbitDirection;
-            Vector3 focus = goat.TransformPoint(0f, 0.6f, 0f);
-            Vector3 position = goat.position + direction * Mathf.Lerp(5f, 20f, reveal) +
-                Vector3.up * Mathf.Lerp(3f, 14f, reveal);
-            impactShake = Mathf.MoveTowards(impactShake, 0f, 1.2f * Time.deltaTime);
-            position += Vector3.up * (Mathf.Sin(cinematicElapsed * 77f) * impactShake);
+            Vector3 direction = Quaternion.Euler(0f, cinematicElapsed * 8f, 0f) * orbitDirection;
+            Bounds subject = GetGoatBounds();
+            Vector3 focus = subject.center - Vector3.up * (subject.extents.y * 0.20f);
+            float verticalHalfFov = cinematicCamera.fieldOfView * 0.5f * Mathf.Deg2Rad;
+            float horizontalHalfFov = Mathf.Atan(Mathf.Tan(verticalHalfFov) * cinematicCamera.aspect);
+            float limitingHalfFov = Mathf.Min(verticalHalfFov, horizontalHalfFov);
+            float distance = Mathf.Max(7f, subject.extents.magnitude * 1.12f / Mathf.Sin(limitingHalfFov));
+            Vector3 view = (direction + Vector3.up * Mathf.Lerp(0.34f, 0.78f, reveal)).normalized;
+            Vector3 position = ClearShot(focus, focus + view * distance);
 
+            if (!shotStarted)
+            {
+                shotPosition = position;
+                shotStarted = true;
+            }
+            shotPosition = Vector3.Lerp(shotPosition, position, 1f - Mathf.Exp(-7f * Time.deltaTime));
+            impactShake = Mathf.MoveTowards(impactShake, 0f, 1.2f * Time.deltaTime);
+            position = shotPosition + Vector3.up * (Mathf.Sin(cinematicElapsed * 72f) * impactShake * 0.65f);
             Quaternion rotation = Quaternion.LookRotation(focus - position);
             float blend = Mathf.SmoothStep(0f, 1f, Mathf.Min(Mathf.Clamp01(cinematicElapsed / 0.7f),
                 Mathf.Clamp01((CinematicDuration - cinematicElapsed) / CameraReturnDuration)));
             cinematicCamera.transform.SetPositionAndRotation(
                 Vector3.Lerp(returnCameraPose.position, position, blend),
                 Quaternion.Slerp(returnCameraPose.rotation, rotation, blend));
+        }
+
+        private Bounds GetGoatBounds()
+        {
+            var bounds = new Bounds(goat.position, Vector3.zero);
+            foreach (Renderer part in goatParts)
+                if (part && part.enabled && part.gameObject.activeInHierarchy)
+                    bounds.Encapsulate(part.bounds);
+            return bounds;
+        }
+
+        private static Vector3 ClearShot(Vector3 focus, Vector3 position)
+        {
+            for (int lift = 0; lift < 4; lift++)
+            {
+                if (!Physics.Linecast(focus, position, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+                    !Physics.CheckSphere(position, 0.35f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    break;
+                position += Vector3.up * 3f;
+            }
+            return position;
         }
 
         private void EndCinematic()
@@ -259,6 +295,7 @@ namespace Amusnet.World
             if (butterfly)
                 butterfly.InGoatCinematic = false;
             cinematicCamera = null;
+            shotStarted = false;
             cameraBrain = null;
             butterfly = null;
         }
@@ -720,6 +757,10 @@ namespace Amusnet.World
 
         private void OnGUI()
         {
+            if (Event.current.type != EventType.Repaint || cinematicCamera ||
+                (GameFlow.Instance && !GameFlow.Instance.IsRunning))
+                return;
+
             string message = stage switch
             {
                 QuestStage.Available => "Find the mutant flower and hold Space near its bloom.",
@@ -733,8 +774,22 @@ namespace Amusnet.World
                 _ => null
             };
 
-            if (message != null)
-                GUI.Box(new Rect(16, 130, Mathf.Min(460, Screen.width - 32), 28), message);
+            if (message == null)
+                return;
+
+            promptStyle ??= new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true,
+                padding = new RectOffset(12, 12, 5, 5),
+                fontStyle = FontStyle.Bold
+            };
+            promptStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height / 56f), 12, 18);
+            float width = Mathf.Min(510f, Screen.width - 32f);
+            float height = Mathf.Max(34f, promptStyle.CalcHeight(new GUIContent(message), width));
+            var rect = new Rect((Screen.width - width) * 0.5f, Screen.height - height - 28f, width, height);
+            GUI.Box(rect, GUIContent.none);
+            GUI.Label(rect, message, promptStyle);
         }
     }
 }
