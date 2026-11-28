@@ -239,7 +239,8 @@ namespace Amusnet.Mess
 
         private void UpdateIgnition()
         {
-            bool held = Keyboard.current != null && Keyboard.current.spaceKey.isPressed;
+            bool live = GameFlow.Instance == null || GameFlow.Instance.IsRunning; // not from the death cam, menus or cinematics
+            bool held = live && Keyboard.current != null && Keyboard.current.spaceKey.isPressed;
             charge = Mathf.Clamp01(charge + (PlayerNearFuse && held ? Time.deltaTime / chargeTime : -Time.deltaTime * 1.5f));
             if (charge >= 1f) Light();
         }

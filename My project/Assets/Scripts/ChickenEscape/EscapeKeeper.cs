@@ -204,7 +204,7 @@ namespace Amusnet.ChickenEscape
             }
             else
             {
-                if (Within(yard.FromYard(Patrol[waypoint]), .72f)) waypoint = (waypoint + 1) % Patrol.Length;
+                if (Reached(yard.FromYard(Patrol[waypoint]), .72f)) waypoint = (waypoint + 1) % Patrol.Length;
                 Go(PatrolState.Patrolling, yard.FromYard(Patrol[waypoint]), 3.15f);
             }
             return 0;
@@ -306,7 +306,7 @@ namespace Amusnet.ChickenEscape
             {
                 Vector3 approach = returnApproach ? returnApproach.position : firstPosition;
                 Go(PatrolState.CarryingHen, approach, 4.75f, .28f);
-                if (!Within(approach, .54f)) return;
+                if (!Reached(approach, .54f)) return;
 
                 Vector3 pen = holdingPen ? holdingPen.position : firstPosition + yard.YardVector(Vector3.forward);
                 for (int i = 0; i < heldCount; i++)
@@ -470,6 +470,13 @@ namespace Amusnet.ChickenEscape
             Current = state;
             nextPathAt = 0f;
         }
+
+        // Go() walks to the NavMesh point nearest the target, which can sit further off than the arrival radius when the
+        // target is inside a prop or past the mesh edge: count the end of the path as arriving too, or he waits there forever.
+        bool Reached(Vector3 target, float radius) =>
+            Within(target, radius) ||
+            (agent.isOnNavMesh && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + .1f &&
+             (agent.destination - target).sqrMagnitude < 1.25f * 1.25f + 1f);
 
         void Go(PatrolState state, Vector3 target, float speed, float stopDistance = .33f)
         {

@@ -351,7 +351,10 @@ namespace Butterfly.UI
             float t = p.Percent / 100f;
             bool hideStage = p.CurrentStage == PredatorMeter.Stage.Hide;
             bool alertStage = p.CurrentStage == PredatorMeter.Stage.LandOnFlower;
-            float pulse = PauseMenu.IsPaused ? 0f : 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 12f);
+            // Off live play (paused, lose/win screen, cinematics) the predator alarm goes quiet: no red pulse or banner
+            // flashing behind the "wasted" screen.
+            bool quiet = dying || PauseMenu.IsPaused || (GameFlow.Instance != null && !GameFlow.Instance.IsRunning);
+            float pulse = quiet ? 0f : 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 12f);
 
             Color meter = Color.Lerp(Amber, Danger, Mathf.InverseLerp(0.4f, 0.9f, t));
             if (hideStage) meter = Color.Lerp(meter, Color.white, pulse * 0.5f);
@@ -371,7 +374,7 @@ namespace Butterfly.UI
             if (birdStatusPill) birdStatusPill.color = statusColor;
 
             // banner
-            bool show = p.CurrentStage != PredatorMeter.Stage.Safe && !dying;
+            bool show = p.CurrentStage != PredatorMeter.Stage.Safe && !quiet;
             Color accent = hideStage ? Danger : Gold;
             if (bannerText) bannerText.text = hideStage ? hideMessage : landOnFlowerMessage;
             if (bannerAccent) bannerAccent.color = accent;
@@ -392,10 +395,10 @@ namespace Butterfly.UI
             // danger vignette: red edges, pulsing in the hide stage
             if (vignette)
             {
-                float target = PauseMenu.IsPaused || dying ? 0f
+                float target = quiet ? 0f
                              : hideStage ? 0.35f + 0.25f * pulse
                              : alertStage ? 0.12f : 0f;
-                var c = vignette.color; c.a = Mathf.MoveTowards(c.a, target, 1.5f * Time.unscaledDeltaTime);
+                var c = vignette.color; c.a = Mathf.MoveTowards(c.a, target, (quiet ? 4f : 1.5f) * Time.unscaledDeltaTime);
                 vignette.color = c;
             }
         }

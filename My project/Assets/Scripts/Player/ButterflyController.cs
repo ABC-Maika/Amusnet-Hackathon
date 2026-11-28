@@ -21,6 +21,7 @@ public sealed class ButterflyController : MonoBehaviour
     private Vector3 velocity;
     private float yaw;
     private float pitch;       // visual nose pitch (degrees, positive = nose down)
+    private bool boostLatched; // Shift state when the boost setting is "toggle"
     private float flightPitch; // where the mouse points the flight (degrees, positive = climb)
     private float speed;       // forward speed along the flight direction; it only ever builds up or bleeds off
     private float roll;
@@ -110,13 +111,22 @@ public sealed class ButterflyController : MonoBehaviour
                 keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed);
             steer.y = ToAxis(keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed,
                 keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed);
-            boost = keyboard.leftShiftKey.isPressed;
+            if (GameSettings.ToggleBoost)
+            {
+                if (keyboard.leftShiftKey.wasPressedThisFrame) boostLatched = !boostLatched;
+                boost = boostLatched;
+            }
+            else
+            {
+                boostLatched = false;
+                boost = keyboard.leftShiftKey.isPressed;
+            }
         }
 
         // Mouse up = nose up. Only while the camera owns the cursor (not in menus / pause).
         var mouse = Mouse.current;
         if (mouse != null && Application.isFocused && Cursor.lockState == CursorLockMode.Locked && !Butterfly.UI.PauseMenu.IsPaused)
-            mousePitch = mouse.delta.ReadValue().y * settings.mouseSensitivity;
+            mousePitch = mouse.delta.ReadValue().y * settings.mouseSensitivity * (GameSettings.InvertFlight ? -1f : 1f);
 
         var pad = Gamepad.current;
         if (pad != null)

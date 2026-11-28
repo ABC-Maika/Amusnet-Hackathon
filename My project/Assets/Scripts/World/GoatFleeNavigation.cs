@@ -31,11 +31,13 @@ namespace Amusnet.World
             if (!fleeing && !insideCrater && !avoidingCrater)
                 return false;
 
-            if (!alreadyFleeing || avoidingCrater || insideCrater)
+            // Stuck in a crater: re-plan on the usual throttle, not every frame (each plan is dozens of NavMesh queries).
+            if (!alreadyFleeing || avoidingCrater)
             {
                 agent.ResetPath();
                 nextRepath = 0f;
             }
+            else if (insideCrater && Time.time >= nextRepath) agent.ResetPath();
 
             if (Time.time >= nextRepath)
             {

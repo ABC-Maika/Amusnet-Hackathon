@@ -50,12 +50,17 @@ public class MeteorStrike : MonoBehaviour
     bool lit;
     float shake;
 
+    /// <summary>Raised the frame the meteorite lands (impact point, village radius), so other endings can react:
+    /// the tsunami's flood boils away, for one.</summary>
+    public static event Action<Vector3, float> Impacted;
+
     /// <summary>Starts the meteorite right now (testing). Only during live play.</summary>
     [ContextMenu("Strike now")]
     public void StrikeNow()
     {
         var flow = GameFlow.Instance;
         if (flow == null || !flow.IsRunning || playing) return;
+        if (DeathManager.Instance != null && DeathManager.Instance.IsDying) return; // the death camera owns the view
         var previous = flow.WinCinematic;
         flow.WinCinematic = Play;
         flow.Win();
@@ -216,7 +221,7 @@ public class MeteorStrike : MonoBehaviour
             {
                 float back = 1f - (1f - k) * (1f - k);
                 Vector3 drift = (Flat(camPos - center)).normalized * (back * radius * 1.6f) + Vector3.up * (back * radius * 0.5f);
-                cam.transform.position = camPos + drift + Random.insideUnitSphere * shake * 0.8f;
+                cam.transform.position = camPos + drift + Random.insideUnitSphere * shake * 0.8f * GameSettings.ShakeScale;
                 Vector3 look = center + Vector3.up * Mathf.Lerp(8f, radius * 1.1f, back);
                 cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation,
                     Quaternion.LookRotation(look - cam.transform.position), 3f * Time.deltaTime);
@@ -277,7 +282,8 @@ public class MeteorStrike : MonoBehaviour
         var houses = FindObjectsByType<Destructible>();
         Vector3 sum = Vector3.zero;
         int n = 0;
-        foreach (var d in houses) if (d.Type == Destructible.Kind.House) { sum += d.transform.position; n++; }
+        // Bounds, not the transform: the tsunami carries the houses' transforms off west before hiding them.
+        foreach (var d in houses) if (d.Type == Destructible.Kind.House) { sum += d.Bounds.center; n++; }
         if (n > 0) center = sum / n;
         else if (GameObject.Find("Fountain") is { } fountain) center = fountain.transform.position;
         else center = Camera.main ? Camera.main.transform.position : Vector3.zero;
@@ -285,7 +291,7 @@ public class MeteorStrike : MonoBehaviour
 
         radius = 25f;
         foreach (var d in houses)
-            if (d.Type == Destructible.Kind.House) radius = Mathf.Max(radius, Vector3.Distance(Flat(d.transform.position), Flat(center)));
+            if (d.Type == Destructible.Kind.House) radius = Mathf.Max(radius, Vector3.Distance(Flat(d.Bounds.center), Flat(center)));
         radius = Mathf.Min(radius, 120f);
     }
 
@@ -294,6 +300,7 @@ public class MeteorStrike : MonoBehaviour
     void Explode(Vector3 center, float radius)
     {
         float blast = radius + 15f;
+        Impacted?.Invoke(center, radius);
         MushroomCloud(center, radius);
         // Houses going up all over the village.
         for (int i = 0; i < 12; i++)
@@ -800,7 +807,11 @@ public class MeteorStrike : MonoBehaviour
 
     static Material soft;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() => soft = null;
+    static void ResetStatics()
+    {
+        soft = null;
+        Impacted = null; // domain reload is off: drop listeners left from the previous Play Mode session
+    }
 
     // A round soft-edged particle.
     static Material SoftMaterial()

@@ -298,9 +298,9 @@
 .wasted-title {
     -unity-font: url("project://database/Assets/UI/Fonts/Inter-SemiBold.ttf");
     font-size: 132px;
-    color: #C0281F;
+    color: #9C3A30; /* a dull, dried red: dramatic, not an alarm light */
     -unity-text-outline-width: 2px;
-    -unity-text-outline-color: #1A0505;
+    -unity-text-outline-color: #140606;
     -unity-font-style: bold;
     letter-spacing: 2px;
     opacity: 0;

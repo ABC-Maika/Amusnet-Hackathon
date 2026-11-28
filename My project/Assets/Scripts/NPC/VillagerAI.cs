@@ -93,10 +93,15 @@ namespace Amusnet.NPC
             return !expressiveRig || animator.HasState(0, hash) ? hash : WatchState;
         }
 
+        float offMeshRetryAt;
+
         private void OnEnable()
         {
             if (mess) mess.MessCreated += Notice;
             AngerLevels.TierChanged += OnTierChanged;
+            // Switched back on (after the boat lull, say): the agent lost its path, so pick the routine up again.
+            if (agent && agent.isOnNavMesh && CurrentActivity is Activity.Walking or Activity.Investigating or Activity.Chasing)
+                SetActivity(Activity.Idle, .5f);
         }
 
         private void OnDisable()
@@ -117,7 +122,8 @@ namespace Amusnet.NPC
 
         private void Notice(Interactable source, int amount)
         {
-            if (!Live || CurrentActivity == Activity.Fleeing || !agent.isOnNavMesh || !source
+            // A chase (and its swing) is not dropped for every new noise.
+            if (!Live || CurrentActivity is Activity.Fleeing or Activity.Chasing || !agent.isOnNavMesh || !source
                 || (source.transform.position - transform.position).sqrMagnitude > HearingRadius * HearingRadius) return;
             if (expressiveRig && Time.time >= takeNoticeAfter)
             {
@@ -143,7 +149,16 @@ namespace Amusnet.NPC
                 return;
             }
 
-            if (!agent.isOnNavMesh) return;
+            if (!agent.isOnNavMesh)
+            {
+                // Knocked off the mesh (a goat crater, a far spawn): look for it again now and then instead of freezing.
+                if (Time.time >= offMeshRetryAt)
+                {
+                    offMeshRetryAt = Time.time + .5f;
+                    if (NavMesh.SamplePosition(transform.position, out var back, 4f, agent.areaMask)) agent.Warp(back.position);
+                }
+                return;
+            }
             if (fleeing)
                 SetActivity(Activity.Idle, 2f);
             // Outside live play nobody keeps hunting the butterfly: back to the everyday routine.

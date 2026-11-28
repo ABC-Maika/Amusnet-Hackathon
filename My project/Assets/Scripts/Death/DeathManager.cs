@@ -63,6 +63,7 @@ namespace Butterfly.Death
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
+            Invulnerable = false; // a cutscene cut short by Restart must not leave the next run immortal
         }
 
         void OnDestroy()
