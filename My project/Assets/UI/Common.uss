@@ -43,7 +43,7 @@
 
 .kicker {
     -unity-font: url("project://database/Assets/UI/Fonts/Inter-SemiBold.ttf");
-    font-size: 20px;
+    font-size: 24px;
     letter-spacing: 7px;
     margin: 0 0 0 4px;
     padding: 0;
@@ -178,7 +178,7 @@
     width: 324px;
     height: 70px;
     padding: 0 0 0 34px;
-    font-size: 22px;
+    font-size: 26px;
     color: var(--c-ink);
     background-color: var(--c-cream);
     border-bottom-width: 5px;
@@ -224,11 +224,11 @@
     width: 264px;
     height: 58px;
     padding: 0 0 0 30px;
-    font-size: 18px;
+    font-size: 22px;
     color: var(--c-cream);
-    background-color: rgba(39, 37, 43, 0.3);
+    background-color: var(--c-ink);
     border-width: 2px;
-    border-color: rgba(244, 239, 225, 0.75);
+    border-color: var(--c-cream);
     border-top-left-radius: 29px;
     border-top-right-radius: 29px;
     border-bottom-right-radius: 29px;
@@ -236,7 +236,7 @@
 }
 
 .pbtn-wrap:hover > .pbtn--ghost {
-    background-color: rgba(39, 37, 43, 0.45);
+    background-color: rgb(55, 51, 58);
     border-color: var(--c-gold);
 }
 
@@ -443,6 +443,95 @@
 
 .settings-back {
     margin-top: 28px;
+}
+
+/* Category tabs over the settings pages; only the selected page is shown. */
+
+.settings-tabs {
+    flex-direction: row;
+    justify-content: center;
+    margin-bottom: 18px;
+    padding: 6px;
+    background-color: var(--c-track);
+    border-radius: 22px;
+}
+
+.settings-tab {
+    -unity-font: url("project://database/Assets/UI/Fonts/Inter-SemiBold.ttf");
+    font-size: 22px;
+    letter-spacing: 1px;
+    min-width: 170px;
+    height: 44px;
+    margin: 0 3px;
+    padding: 0 18px;
+    color: var(--c-ink);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 18px;
+    transition-property: background-color, color;
+    transition-duration: 0.15s;
+}
+
+.settings-tab:hover {
+    background-color: rgba(255, 253, 247, 0.55);
+}
+
+.settings-tab--active,
+.settings-tab--active:hover {
+    color: var(--c-ink);
+    background-color: var(--c-cream-hi);
+}
+
+/* Same height for every page, so the card doesn't jump when switching tabs. */
+.settings-page {
+    width: 100%;
+    min-height: 340px;
+}
+
+.settings-page--hidden {
+    display: none;
+}
+
+.setting-label--wide {
+    width: auto;
+    flex-grow: 1;
+}
+
+.key-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding: 10px 12px 0 12px;
+    border-top-width: 2px;
+    border-color: var(--c-track);
+}
+
+.key-row {
+    flex-direction: row;
+    align-items: center;
+    width: 50%;
+    height: 40px;
+}
+
+.key-chip {
+    -unity-font: url("project://database/Assets/UI/Fonts/Inter-SemiBold.ttf");
+    font-size: 20px;
+    min-width: 92px;
+    height: 30px;
+    margin-right: 12px;
+    padding: 0 10px;
+    -unity-text-align: middle-center;
+    color: var(--c-ink);
+    background-color: var(--c-cream-hi);
+    border-width: 2px;
+    border-bottom-width: 4px;
+    border-color: var(--c-cream-lip);
+    border-radius: 8px;
+}
+
+.key-action {
+    font-size: 22px;
+    color: var(--c-ink);
 }
 
 /* Slider (no default theme, so every part is styled here) */

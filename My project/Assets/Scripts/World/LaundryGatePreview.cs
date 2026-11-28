@@ -31,6 +31,9 @@ namespace Amusnet.World
         private Vector3 stumbleEnd;
         private Quaternion stumbleFacing;
         private float stumbleProgress;
+        private bool fleeingGoat;
+        private bool hasEscapeDestination;
+        private Vector3 escapeDestination;
 
         public bool IsGateOpen => GateAngle >= 78f;
         public bool SheetCollected { get; private set; }
@@ -39,7 +42,7 @@ namespace Amusnet.World
         private float GateAngle => Mathf.SmoothStep(0f, 95f, gateTravel);
         private bool IsVillagerAtGate => (villager.position - gateApproach.position).sqrMagnitude < 0.9f * 0.9f;
         public Vector3 VillagerPosition => villager.position;
-        public bool NeedsGoatBump => !VillagerBumped && !laundry.GoatEscaped;
+        public bool NeedsGoatBump => !VillagerBumped && !laundry.GoatEscaped && !laundry.IsMutated;
         public bool CanGoatApproach => NeedsGoatBump && IsVillagerAtGate &&
             (phase is Phase.ToLaundry or Phase.HoldingGate);
 
@@ -51,7 +54,7 @@ namespace Amusnet.World
 
         private void CheckForGoatContact()
         {
-            if (phase is not (Phase.ToGate or Phase.ToLaundry or Phase.HoldingGate) || !IsVillagerAtGate ||
+            if (laundry.IsMutated || phase is not (Phase.ToGate or Phase.ToLaundry or Phase.HoldingGate) || !IsVillagerAtGate ||
                 (villager.position - laundry.GoatPosition).sqrMagnitude > 0.8f * 0.8f)
                 return;
 
@@ -85,6 +88,11 @@ namespace Amusnet.World
             gate.localRotation = closed * Quaternion.Euler(0f, -GateAngle, 0f);
 
             walkPlayback = 0f;
+            if (FleeFromMutantGoat())
+            {
+                walk.speed = Mathf.MoveTowards(walk.speed, walkPlayback, 9f * Time.deltaTime);
+                return;
+            }
             CheckForGoatContact();
             switch (phase)
             {
@@ -139,6 +147,23 @@ namespace Amusnet.World
             walk.speed = Mathf.MoveTowards(walk.speed, walkPlayback, 9f * Time.deltaTime);
         }
 
+        private bool FleeFromMutantGoat()
+        {
+            var quest = MutantGoatQuest.GetActive(gameObject.scene);
+            if (!quest || (!quest.IsGoatNear(villager.position, fleeingGoat) && !quest.IsCraterAt(villager.position)))
+            {
+                fleeingGoat = false;
+                hasEscapeDestination = false;
+                return false;
+            }
+
+            fleeingGoat = true;
+            phase = Phase.Finished;
+            if (GoatFleeNavigation.TryRunOnFoot(villager, quest, ref escapeDestination, ref hasEscapeDestination, 5.2f))
+                walkPlayback = 2.15f;
+            return true;
+        }
+
         private void Stumble()
         {
             stumbleProgress = Mathf.Clamp01(stumbleProgress + Time.deltaTime / 0.65f);
@@ -167,6 +192,10 @@ namespace Amusnet.World
 
         private void OnGUI()
         {
+            // Preview-scene hints only: the real game (which has a GameFlow) shows none.
+            if (!laundry.ShowPreviewHints) return;
+            var mutantGoat = MutantGoatQuest.GetActive(gameObject.scene);
+            if (GameFlow.Instance != null || (mutantGoat && mutantGoat.IsShowingCinematic)) return;
             string hint = phase switch
             {
                 Phase.Waiting => "Press R to start rain for this preview.",

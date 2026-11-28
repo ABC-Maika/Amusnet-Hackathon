@@ -80,6 +80,8 @@ namespace Butterfly.UI
 
         [Header("Danger vignette")]
         public Image vignette;
+        [Range(0f, 1f)] public float alertOpacity = 0.025f;
+        [Range(0f, 1f)] public float countdownOpacity = 0.12f;
 
         [Header("Toast")]
         public CanvasGroup toastGroup;
@@ -267,6 +269,8 @@ namespace Butterfly.UI
 
         void UpdateAnger(float dt)
         {
+            if (angerPercent && !angerPercent.gameObject.activeInHierarchy) return;
+
             var a = AngerLevels.Instance;
             if (a == null) return;
 
@@ -322,12 +326,19 @@ namespace Butterfly.UI
         void UpdatePredator(float dt)
         {
             var p = PredatorMeter.Instance;
-            if (p == null) return;
+            if (p == null)
+            {
+                if (vignette) vignette.enabled = false;
+                return;
+            }
 
             float t = p.Percent / 100f;
             bool hideStage = p.CurrentStage == PredatorMeter.Stage.Hide;
             bool alertStage = p.CurrentStage == PredatorMeter.Stage.LandOnFlower;
-            float pulse = PauseMenu.IsPaused ? 0f : 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 12f);
+            // Off live play (paused, lose/win screen, cinematics) the predator alarm goes quiet: no red pulse or banner
+            // flashing behind the "wasted" screen.
+            bool quiet = dying || (DeathManager.Instance && DeathManager.Instance.IsDying) || PauseMenu.IsPaused || (GameFlow.Instance != null && !GameFlow.Instance.IsRunning);
+            float pulse = quiet ? 0f : 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 12f);
 
             Color meter = Color.Lerp(Amber, Danger, Mathf.InverseLerp(0.4f, 0.9f, t));
             if (hideStage) meter = Color.Lerp(meter, Color.white, pulse * 0.5f);
@@ -347,7 +358,7 @@ namespace Butterfly.UI
             if (birdStatusPill) birdStatusPill.color = statusColor;
 
             // banner
-            bool show = p.CurrentStage != PredatorMeter.Stage.Safe && !dying;
+            bool show = p.CurrentStage != PredatorMeter.Stage.Safe && !quiet;
             Color accent = hideStage ? Danger : Gold;
             if (bannerText) bannerText.text = hideStage ? hideMessage : landOnFlowerMessage;
             if (bannerAccent) bannerAccent.color = accent;
@@ -368,10 +379,9 @@ namespace Butterfly.UI
             // danger vignette: red edges, pulsing in the hide stage
             if (vignette)
             {
-                float target = PauseMenu.IsPaused || dying ? 0f
-                             : hideStage ? 0.35f + 0.25f * pulse
-                             : alertStage ? 0.12f : 0f;
-                var c = vignette.color; c.a = Mathf.MoveTowards(c.a, target, 1.5f * Time.unscaledDeltaTime);
+                vignette.enabled = !quiet && (hideStage || alertStage);
+                float target = hideStage ? countdownOpacity * Mathf.Lerp(0.5f, 1f, pulse) : alertOpacity;
+                var c = vignette.color; c.a = vignette.enabled ? Mathf.MoveTowards(c.a, target, 1.5f * Time.unscaledDeltaTime) : 0f;
                 vignette.color = c;
             }
         }
@@ -406,8 +416,10 @@ namespace Butterfly.UI
             popupLeft -= dt;
             if (legacyPopupGroup)
             {
-                bool showPopup = popupLeft > 0f && !PauseMenu.IsPaused;
-                legacyPopupGroup.alpha = Mathf.MoveTowards(legacyPopupGroup.alpha, showPopup ? 1f : 0f, 4f * uiDt);
+                // Gone fast once the "wasted" lose screen is up, so the two don't overlap.
+                bool lost = GameFlow.Instance != null && GameFlow.Instance.Current == GameFlow.State.Lost;
+                bool showPopup = popupLeft > 0f && !PauseMenu.IsPaused && !lost;
+                legacyPopupGroup.alpha = Mathf.MoveTowards(legacyPopupGroup.alpha, showPopup ? 1f : 0f, (lost ? 12f : 4f) * uiDt);
             }
         }
     }

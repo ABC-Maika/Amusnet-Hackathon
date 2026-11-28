@@ -81,6 +81,9 @@ public class WinSequence : MonoBehaviour
         foreach (var house in houses)
         {
             if (house == null) continue;
+            // Washed away, burned down or blown up: no nature growing on a house that isn't there.
+            var wreck = house.GetComponentInParent<Amusnet.Mess.Destructible>();
+            if (!house.gameObject.activeInHierarchy || (wreck && wreck.IsDestroyed)) continue;
             var bounds = HouseBounds(house);
             float wave = Flat(house.position - center).magnitude / maxDist;
             SpawnVillagers(fx, house, center, exitPoints);

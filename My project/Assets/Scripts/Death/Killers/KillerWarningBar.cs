@@ -91,7 +91,9 @@ namespace Butterfly.Death
             if (cam != null) transform.rotation = cam.rotation;
 
             float p = killer.ChargeProgress;
-            bool charging = p > 0f;
+            var flow = GameFlow.Instance;
+            bool over = flow != null && flow.Current is GameFlow.State.Won or GameFlow.State.Lost; // no charge bars over the end screens
+            bool charging = p > 0f && !over;
             group.alpha = Mathf.MoveTowards(group.alpha, charging ? 1f : 0f, 6f * Time.unscaledDeltaTime);
             if (!charging) return;
 

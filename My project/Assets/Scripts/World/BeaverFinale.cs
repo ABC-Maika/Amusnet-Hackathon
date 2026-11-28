@@ -24,7 +24,7 @@ namespace Amusnet.World
         [SerializeField] GameObject beaverPrefab;
         [SerializeField, Tooltip("Intact dam; each direct child is one chunk that breaks off. 28 m wide along local X.")] GameObject damPrefab;
         [SerializeField] GameObject lodgePrefab;
-        [SerializeField, Tooltip("Tsunami curl: 40 m wide along local X, 9 m tall, front (the overhanging lip) facing local -Z.")] GameObject wavePrefab;
+        [SerializeField, Tooltip("Unused: the tsunami is now built in code (see StartWave). Kept so the scene reference survives.")] GameObject wavePrefab;
         [SerializeField] GameObject waterfallPrefab;
         [SerializeField] Material waterMaterial;
         [SerializeField] Material pondMaterial;
@@ -71,7 +71,24 @@ namespace Amusnet.World
         float Floor => damPosition.y;
         Vector3 BeaverCentre => damPosition + new Vector3(-7f, 1.5f, 0f);
         float FrontX => waveRenderer ? waveRenderer.bounds.min.x : wave ? wave.position.x : float.MaxValue;
-        float WaveHeightNow => wave ? wave.localScale.y * 9f : 0f;
+        float WaveHeightNow => wave ? waveH : 0f;
+
+        // The tsunami is a mesh built here: a cross-section (long back slope, crest, overhanging lip, steep face) swept across
+        // the valley, rebuilt every frame so it can grow, ripple and foam. Opaque, vertex-coloured; spray comes from emitters.
+        const float WaveSpan = 240f;
+        const int WaveCols = 72, BackRows = 20;
+        // Crest, lip and face as (behind the front, up) in fractions of the height, plus how foamy each row is.
+        static readonly Vector3[] WaveFace =
+        {
+            new(.20f, .995f, .35f), new(.09f, 1f, .8f), new(-.03f, .975f, 1f), new(-.12f, .92f, .95f), new(-.18f, .84f, .8f),
+            new(-.205f, .76f, .6f), new(-.17f, .70f, .2f), new(-.09f, .665f, .06f), new(-.01f, .62f, .03f),
+            new(.03f, .52f, .03f), new(.035f, .40f, .05f), new(.01f, .28f, .1f), new(-.04f, .16f, .3f), new(-.11f, .06f, .75f), new(-.18f, -.06f, .95f),
+        };
+        Mesh waveMesh;
+        Vector3[] waveVerts;
+        Color[] waveCols;
+        float waveH;
+        readonly List<(ParticleSystem ps, float rate)> waveFx = new();
 
         enum BeaverMode { Gnaw, Walk, Slap, Panic }
 
@@ -99,11 +116,109 @@ namespace Amusnet.World
         readonly List<Carried> carried = new();
         readonly List<(float x, Action hit)> pending = new();
 
-        void OnEnable() => Destructible.Collapsed += OnCollapsed;
-        void OnDisable() => Destructible.Collapsed -= OnCollapsed;
+        void OnEnable()
+        {
+            Destructible.Collapsed += OnCollapsed;
+            MeteorStrike.Impacted += OnMeteorImpact;
+        }
+
+        void OnDisable()
+        {
+            Destructible.Collapsed -= OnCollapsed;
+            MeteorStrike.Impacted -= OnMeteorImpact;
+            if (phase == Phase.Cutscene) AbortCutscene();
+        }
+
+        // Switched off mid-cutscene (scene unloading, say): the coroutine dies, so give back what it took.
+        void AbortCutscene()
+        {
+            Time.timeScale = 1f;
+            Butterfly.Death.DeathManager.Invulnerable = false;
+            if (cam && cam.TryGetComponent(out Unity.Cinemachine.CinemachineBrain brain)) brain.enabled = true;
+            var player = FindAnyObjectByType<ButterflyController>(FindObjectsInactive.Include);
+            if (player) player.enabled = true;
+            if (rush) Destroy(rush.gameObject);
+            if (GameFlow.Instance != null) GameFlow.Instance.EndActivity(this);
+        }
+
+        // ---------------------------------------------------------------- Meteor after the flood
+
+        bool draining;
+
+        // The meteorite lands in the flooded village: its heat boils the water off.
+        void OnMeteorImpact(Vector3 at, float radius)
+        {
+            // Only the flood left by the tsunami: a meteor before it leaves the beavers' lake alone.
+            if (!flood || draining) return;
+            // The blast throws the water back around the crater before the rest boils off.
+            for (int i = 0; i < 14; i++)
+            {
+                var dir = Quaternion.Euler(0f, i * 360f / 14f, 0f) * Vector3.forward;
+                BlastFx.Splash(new Vector3(at.x, floodTop, at.z) + dir * radius * Random.Range(.4f, .9f), Random.Range(9f, 14f));
+            }
+            StartCoroutine(Evaporate());
+        }
+
+        // The flood and the lake sink into the ground under a cloud of steam over a few seconds; floating wreckage
+        // comes to rest where it is. Runs during the meteor's aftermath shot, which lasts longer than this.
+        IEnumerator Evaporate()
+        {
+            draining = true;
+            waveActive = false;
+            ParticleSystem steam = null;
+            if (flood && SteamMaterial() is { } mat)
+                steam = Emitter("Steam", mat, 260f, new(4f, 7f), new(10f, 22f), -.06f, new Color(.92f, .92f, .9f, .55f),
+                                new(flood.localScale.x, 1f, flood.localScale.z * .8f), new(-2f, 2f), new(3f, 8f), valley, flood.position);
+            float bottom = Floor - 2.5f, from = floodTop;
+            float lakeBottom = lake ? lake.position.y - lake.localScale.y * .5f : 0f;
+            float lakeFrom = lake ? lake.position.y + lake.localScale.y * .5f : 0f;
+            const float dur = 5f;
+            for (float t = 0f; t < dur; t += Time.deltaTime)
+            {
+                // Ease out: most of the water goes in the first moments, so the blast and the crater show.
+                float u = t / dur, k = 1f - (1f - u) * (1f - u) * (1f - u);
+                floodTop = Mathf.Lerp(from, bottom, k);
+                if (flood) SetTop(flood, bottom, floodTop);
+                if (lake) SetTop(lake, lakeBottom, Mathf.Lerp(lakeFrom, lakeBottom, k));
+                if (steam) { var em = steam.emission; em.rateOverTime = 260f * (1f - k * k); }
+                yield return null;
+            }
+            if (flood) Destroy(flood.gameObject);
+            if (lake) Destroy(lake.gameObject);
+            if (steam) { steam.Stop(true, ParticleSystemStopBehavior.StopEmitting); Destroy(steam.gameObject, 8f); }
+            yield return new WaitForSeconds(1.5f);
+            // The wreckage stays where it settled, on the ground.
+            foreach (var c in carried)
+                if (c.t) { var p = c.t.position; p.y = WinWalker.GroundY(p, Floor) + .2f; c.t.position = p; }
+            carried.Clear();
+        }
+
+        static void SetTop(Transform box, float bottom, float top)
+        {
+            float h = Mathf.Max(.05f, top - bottom);
+            var s = box.localScale; var p = box.position;
+            box.localScale = new Vector3(s.x, h, s.z);
+            box.position = new Vector3(p.x, bottom + h * .5f, p.z);
+        }
+
+        Material SteamMaterial()
+        {
+            if (!sprayFx) return null;
+            Material any = null;
+            foreach (var r in sprayFx.GetComponentsInChildren<ParticleSystemRenderer>(true))
+            {
+                if (!r.sharedMaterial) continue;
+                if (!r.sharedMaterial.name.Contains("Foam")) return r.sharedMaterial;
+                any = r.sharedMaterial;
+            }
+            return any;
+        }
 
         void OnCollapsed(Destructible d)
         {
+            // Only a bridge blown up during live play opens the border, not one the meteor ending flattens.
+            var flow = GameFlow.Instance;
+            if (flow != null && (flow.Current != GameFlow.State.Playing || flow.WinPending)) return;
             if (phase == Phase.Closed && d.Type == Destructible.Kind.Bridge) StartCoroutine(OpenBorders());
         }
 
@@ -152,7 +267,8 @@ namespace Amusnet.World
             hills?.Invoke(1f);
             phase = Phase.Waiting;
             HudNotice.Show("The east border is open! Fly through the pass and see what's behind the mountains.", 6f);
-            TaskPointers.Add(() => phase == Phase.Waiting ? BeaverCentre : (Vector3?)null, new Color(.85f, .6f, .35f));
+            // `this` check: the pointer list is static and outlives a Restart, which destroys this finale.
+            TaskPointers.Add(() => this && phase == Phase.Waiting ? BeaverCentre : (Vector3?)null, new Color(.85f, .6f, .35f));
         }
 
         // Lowers the part of the Horizon Hills mesh that covers the valley. Returns a setter for 0..1 progress.
@@ -395,14 +511,16 @@ namespace Amusnet.World
 
         void CheckSighting()
         {
+            // Starts by itself once the border has opened: the player no longer has to fly over to the beavers.
             var cam = Camera.main;
             var player = FindAnyObjectByType<ButterflyController>();
             if (!cam || !player) return;
-            var c = BeaverCentre;
-            bool near = (player.transform.position - c).sqrMagnitude < revealDistance * revealDistance;
-            var vp = cam.WorldToViewportPoint(c);
-            bool seen = vp.z > 0f && vp.x > .05f && vp.x < .95f && vp.y > .05f && vp.y < .95f;
-            if (near && seen && (GameFlow.Instance == null || GameFlow.Instance.IsRunning)) StartCoroutine(Cutscene(cam, player));
+            if (Butterfly.Death.DeathManager.Instance != null && Butterfly.Death.DeathManager.Instance.IsDying) return;
+            if (player.InGoatCinematic) return; // the goat cinematic would hand the camera back to Cinemachine mid-cutscene
+            // The cutscene is a GameFlow activity: no pause, deaths, meteorite or other scenario while it plays.
+            var flow = GameFlow.Instance;
+            if (flow != null && !flow.TryBeginActivity(this)) return;
+            StartCoroutine(Cutscene(cam, player));
         }
 
         void AnimateBeavers()
@@ -587,6 +705,7 @@ namespace Amusnet.World
             Butterfly.Death.DeathManager.Invulnerable = false;
             if (rush) Destroy(rush.gameObject, 2f);
             phase = Phase.Flooded;
+            if (GameFlow.Instance != null) GameFlow.Instance.EndActivity(this);
         }
 
         static float Ease(float u) => Mathf.SmoothStep(0f, 1f, u);
@@ -622,7 +741,7 @@ namespace Amusnet.World
             float b = blend <= 0f ? 1f : Mathf.SmoothStep(0f, 1f, t / blend);
             // Handheld drift plus shake.
             var hand = new Vector3(Mathf.PerlinNoise(rollPhase * .7f, 1f) - .5f, Mathf.PerlinNoise(2f, rollPhase * .7f) - .5f, Mathf.PerlinNoise(rollPhase * .7f, 3f) - .5f) * .6f;
-            var jolt = Random.insideUnitSphere * shake * .35f;
+            var jolt = Random.insideUnitSphere * shake * .35f * GameSettings.ShakeScale;
             var pos = Vector3.Lerp(p0, want.pos, b) + hand + jolt;
             var dir = want.look - pos;
             if (dir.sqrMagnitude < .01f) dir = cam.transform.forward;
@@ -666,43 +785,196 @@ namespace Amusnet.World
 
         void StartWave()
         {
-            const float zSpan = 230f;
             var at = new Vector3(damPosition.x - 2f, Floor, damPosition.z);
-            if (wavePrefab)
-            {
-                // The curl is 40 m wide along X with its lip on -Z: turn it to face west and stretch it across the valley.
-                wave = Instantiate(wavePrefab, at, Quaternion.Euler(0f, 90f, 0f), valley).transform;
-                if (waterMaterial)
+            wave = new GameObject("Tsunami").transform;
+            wave.SetParent(valley, false);
+            wave.SetPositionAndRotation(at, Quaternion.identity);
+            waveMesh = new Mesh { name = "Tsunami" };
+            waveMesh.MarkDynamic();
+            int rows = BackRows + WaveFace.Length;
+            waveVerts = new Vector3[rows * WaveCols];
+            waveCols = new Color[waveVerts.Length];
+            var tris = new int[(rows - 1) * (WaveCols - 1) * 6];
+            for (int r = 0, k = 0; r < rows - 1; r++)
+                for (int c = 0; c < WaveCols - 1; c++)
                 {
-                    // A more solid copy so the wall of water reads from far away.
-                    var m = new Material(waterMaterial);
-                    if (m.HasProperty("_Opacity")) m.SetFloat("_Opacity", Mathf.Max(m.GetFloat("_Opacity"), .92f));
-                    foreach (var r in wave.GetComponentsInChildren<Renderer>()) r.sharedMaterial = m;
+                    int i = r * WaveCols + c;
+                    tris[k++] = i; tris[k++] = i + WaveCols; tris[k++] = i + 1;
+                    tris[k++] = i + 1; tris[k++] = i + WaveCols; tris[k++] = i + WaveCols + 1;
                 }
-                if (sprayFx)
-                    for (float x = -15f; x <= 15f; x += 10f)
-                    {
-                        var s = Instantiate(sprayFx, wave);
-                        s.transform.localPosition = new Vector3(x + Random.Range(-2f, 2f), 9f * Random.Range(.88f, .98f), -7f);
-                    }
-            }
-            else
-            {
-                wave = new GameObject("Tsunami").transform;
-                wave.SetParent(valley, false);
-                wave.SetPositionAndRotation(at, Quaternion.Euler(0f, 90f, 0f));
-                var box = Shape(PrimitiveType.Cube, wave, at, Vector3.one, water, false).transform; box.localPosition = new Vector3(0f, 4.5f, -3f); box.localScale = new Vector3(40f, 9f, 6f);
-            }
-            waveRenderer = null;
-            foreach (var r in wave.GetComponentsInChildren<MeshRenderer>()) { waveRenderer = r; break; }
+            waveMesh.vertices = waveVerts;
+            waveMesh.triangles = tris;
+            wave.gameObject.AddComponent<MeshFilter>().sharedMesh = waveMesh;
+            var mr = wave.gameObject.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = WaveBodyMaterial();
+            waveRenderer = mr;
             waveAge = 0f;
+            waveH = tsunamiHeight * .06f;
             waveSpeedNow = 8f;
-            wave.localScale = new Vector3(zSpan / 40f, .1f, 2.4f);
+            BuildWaveFx();
             flood = Box("Flood", at, Vector3.one, floodMaterial ? floodMaterial : water, false).transform;
             floodTop = Floor + .3f;
+            UpdateWaveMesh();
             waveActive = true;
             QueueSweep();
             UpdateFlood();
+        }
+
+        // Opaque so the wall reads as a solid mass of water; the colour comes from the vertices (deep body, pale crest, foam).
+        Material WaveBodyMaterial()
+        {
+            var sh = Shader.Find("Universal Render Pipeline/Particles/Lit");
+            if (!sh) sh = Shader.Find("Universal Render Pipeline/Lit");
+            var m = new Material(sh) { name = "Tsunami Body" };
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
+            if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 0f);
+            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", .35f); // higher reflects the sky at grazing angles and washes the wall out
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            m.renderQueue = 2000;
+            return m;
+        }
+
+        void UpdateWaveMesh()
+        {
+            float h = Mathf.Max(.5f, waveH), t = waveAge;
+            float tail = Mathf.Clamp(floodTop - Floor, .4f, h * .6f);
+            float back = h * 4.5f;
+            var deep = new Color(0f, .24f, .3f);
+            var pale = new Color(.05f, .6f, .62f);
+            var foam = new Color(.9f, .93f, .92f);
+            int rows = BackRows + WaveFace.Length;
+            for (int r = 0; r < rows; r++)
+            {
+                float x, y, baseFoam, tint;
+                if (r < BackRows)
+                {
+                    // Long back slope: flat rushing water far behind, rising ever steeper into the crest.
+                    float u = r / (float)BackRows;
+                    x = Mathf.Lerp(back, h * .32f, u);
+                    y = Mathf.Lerp(tail, h * .975f, Mathf.Pow(u, 2.1f));
+                    baseFoam = Mathf.Pow(u, 6f) * .5f;
+                    tint = Mathf.Lerp(.1f, .7f, u * u);
+                }
+                else
+                {
+                    var f = WaveFace[r - BackRows];
+                    x = f.x * h; y = f.y * h; baseFoam = f.z;
+                    tint = Mathf.Lerp(.25f, 1f, Mathf.Clamp01(f.y));
+                }
+                for (int c = 0; c < WaveCols; c++)
+                {
+                    float z = (c / (WaveCols - 1f) - .5f) * WaveSpan;
+                    float px = x, py = y, fm = baseFoam;
+                    if (r < BackRows)
+                    {
+                        // Swells running back over the slope, and streaks of foam riding on it.
+                        float k = Mathf.Clamp01(y / h);
+                        py += (Mathf.Sin(x * .09f + t * 3.1f + z * .031f) * .7f + Mathf.Sin(x * .23f + t * 4.7f - z * .07f) * .3f) * (.4f + k);
+                        float n = Mathf.PerlinNoise(x * .045f + t * .5f, z * .05f);
+                        fm = Mathf.Max(fm, Mathf.Clamp01((n - .62f) * 3f) * .6f);
+                    }
+                    else
+                    {
+                        // The face churns: it bulges and sags, and foam pours down it in streaks.
+                        float n = Mathf.PerlinNoise(z * .05f + 7f, y * .05f - t * 1.2f);
+                        px += (n - .5f) * h * .06f;
+                        py += Mathf.Sin(z * .06f + t * 2.3f) * h * .008f;
+                        fm = Mathf.Clamp01(fm + Mathf.Clamp01((n - .56f) * 2.6f) * .55f);
+                    }
+                    int i = r * WaveCols + c;
+                    waveVerts[i] = new Vector3(px, py, z);
+                    waveCols[i] = Color.Lerp(Color.Lerp(deep, pale, tint), foam, fm);
+                }
+            }
+            waveMesh.vertices = waveVerts;
+            waveMesh.colors = waveCols;
+            waveMesh.RecalculateNormals();
+            waveMesh.RecalculateBounds();
+
+            // Spray rides the crest and lip, foam churns at the foot.
+            float grow = Mathf.Clamp01(waveH / tsunamiHeight);
+            for (int i = 0; i < waveFx.Count; i++)
+            {
+                var (ps, rate) = waveFx[i];
+                if (!ps) continue;
+                ps.transform.localPosition = i switch
+                {
+                    0 => new Vector3(.05f * h, h * .98f, 0f),
+                    1 => new Vector3(-.2f * h, h * .76f, 0f),
+                    2 => new Vector3(-.18f * h, 1f, 0f),
+                    _ => new Vector3(.1f * h, h, 0f),
+                };
+                var em = ps.emission;
+                em.rateOverTimeMultiplier = waveDone ? 0f : rate * grow;
+            }
+        }
+
+        void BuildWaveFx()
+        {
+            waveFx.Clear();
+            Material spray = null, foamMat = null;
+            if (sprayFx)
+                foreach (var r in sprayFx.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                {
+                    if (!r.sharedMaterial) continue;
+                    if (r.sharedMaterial.name.Contains("Foam")) foamMat = r.sharedMaterial; else spray = r.sharedMaterial;
+                }
+            if (!spray) spray = foamMat;
+            if (!foamMat) foamMat = spray;
+            if (!spray) return;
+            // Order matters (see UpdateWaveMesh): crest spray thrown up and left behind, the curtain pouring off the lip,
+            // churn at the foot, and a haze of mist over the crest.
+            Emitter("Crest Spray", spray, 520f, new(.9f, 1.7f), new(4f, 9f), .5f, new Color(1f, 1f, 1f, .85f), new(5f, 2f, WaveSpan), new(-12f, -1f), new(4f, 11f));
+            Emitter("Lip Curtain", spray, 300f, new(.8f, 1.4f), new(3f, 7f), 1.3f, new Color(.95f, .98f, .98f, .8f), new(3f, 3f, WaveSpan), new(-9f, -2f), new(-3f, 3f));
+            Emitter("Foot Foam", foamMat, 380f, new(1f, 2.2f), new(6f, 14f), .6f, new Color(.93f, .95f, .94f, .9f), new(4f, 1f, WaveSpan), new(-36f, -24f), new(2f, 9f));
+            Emitter("Crest Mist", spray, 30f, new(2.5f, 3.5f), new(16f, 28f), -.03f, new Color(1f, 1f, 1f, .16f), new(10f, 4f, WaveSpan), new(-8f, 4f), new(2f, 6f));
+        }
+
+        ParticleSystem Emitter(string name, Material mat, float rate, Vector2 life, Vector2 size, float gravity, Color col, Vector3 box, Vector2 vx, Vector2 vy,
+                               Transform parent = null, Vector3 at = default)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent ? parent : wave, false);
+            if (parent) go.transform.position = at;
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(life.x, life.y);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(size.x, size.y);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = gravity;
+            main.startColor = col;
+            main.simulationSpace = ParticleSystemSimulationSpace.World; // left behind as the wave races on
+            main.maxParticles = 5000;
+            var em = ps.emission; em.rateOverTime = rate;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = box;
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(vx.x, vx.y);
+            vel.y = new ParticleSystem.MinMaxCurve(vy.x, vy.y);
+            vel.z = new ParticleSystem.MinMaxCurve(-3f, 3f);
+            var sol = ps.sizeOverLifetime; sol.enabled = true; sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, .55f, 1f, 1.6f));
+            var rot = ps.rotationOverLifetime; rot.enabled = true; rot.z = new ParticleSystem.MinMaxCurve(-.8f, .8f);
+            var grad = new Gradient();
+            grad.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                         new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, .15f), new GradientAlphaKey(.6f, .6f), new GradientAlphaKey(0f, 1f) });
+            var colm = ps.colorOverLifetime; colm.enabled = true; colm.color = grad;
+            if (mat.mainTexture && mat.mainTexture.name.Contains("4x4"))
+            {
+                var sheet = ps.textureSheetAnimation; sheet.enabled = true; sheet.numTilesX = 4; sheet.numTilesY = 4;
+                sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, 15f);
+            }
+            var pr = go.GetComponent<ParticleSystemRenderer>();
+            pr.sharedMaterial = mat;
+            pr.renderMode = ParticleSystemRenderMode.Billboard;
+            pr.maxParticleSize = 3f;
+            ps.Play();
+            if (!parent) waveFx.Add((ps, rate));
+            return ps;
         }
 
         // Everything the wave will pick up, keyed by the x at which the front reaches it.
@@ -710,7 +982,7 @@ namespace Amusnet.World
         {
             foreach (var dd in Destructible.All)
             {
-                if (!dd || dd.IsDestroyed) continue;
+                if (!dd || dd.IsDestroyed || !dd.gameObject.activeInHierarchy) continue; // e.g. the cottage the campfire burned down
                 var d = dd;
                 pending.Add((d.Bounds.max.x, () =>
                 {
@@ -792,13 +1064,13 @@ namespace Amusnet.World
             if (!waveDone) p.x -= waveSpeedNow * dt;
             wave.position = p;
 
-            // Grows out of the lake, surges and rocks as it goes; collapses into the flood at the far side.
+            // Grows out of the lake and surges as it goes; collapses into the flood at the far side.
             float grow = Mathf.SmoothStep(0f, 1f, waveAge / 2.8f);
-            float surge = 1f + Mathf.Sin(waveAge * 2.1f) * .07f + Mathf.Sin(waveAge * 5.3f) * .025f;
+            float surge = 1f + Mathf.Sin(waveAge * 2.1f) * .05f + Mathf.Sin(waveAge * 5.3f) * .02f;
             float h = tsunamiHeight * Mathf.Lerp(.06f, 1f, grow) * surge;
-            if (waveDone) h = Mathf.MoveTowards(wave.localScale.y * 9f, 0f, dt * 14f);
-            wave.localScale = new Vector3(wave.localScale.x, Mathf.Max(.01f, h / 9f), 2.4f + Mathf.Sin(waveAge * 1.7f) * .2f);
-            wave.rotation = Quaternion.Euler(Mathf.Sin(waveAge * 1.4f) * 2.5f, 90f + Mathf.Sin(waveAge * .8f) * 2f, Mathf.Sin(waveAge * 1.1f) * 1.5f);
+            if (waveDone) h = Mathf.MoveTowards(waveH, 0f, dt * 14f);
+            waveH = Mathf.Max(.01f, h);
+            UpdateWaveMesh();
 
             // Lake drains through the breach.
             if (lake)
@@ -818,12 +1090,18 @@ namespace Amusnet.World
                 hit();
             }
             // Spray and thunder along the foot of the wave.
-            if (!waveDone && Random.value < dt * 10f)
+            if (!waveDone && Random.value < dt * 4f)
                 BlastFx.Splash(new Vector3(front - 2f, Floor + 1f, damPosition.z + Random.Range(-100f, 100f)), Random.Range(5f, 10f));
             if (!waveDone && Random.value < dt * 3f) Kick(.9f);
 
             if (!waveDone && p.x < westEdge) { waveDone = true; Sfx(crashClip); }
-            if (waveDone && h <= .01f) { waveActive = false; Destroy(wave.gameObject); if (waterfall) Destroy(waterfall.gameObject); }
+            if (waveDone && h <= .01f)
+            {
+                waveActive = false;
+                // Let the last spray drift and fade instead of vanishing with the wave.
+                foreach (var (ps, _) in waveFx) if (ps) { ps.transform.SetParent(valley, true); ps.Stop(true, ParticleSystemStopBehavior.StopEmitting); Destroy(ps.gameObject, 5f); }
+                waveFx.Clear();
+                Destroy(wave.gameObject); if (waterfall) Destroy(waterfall.gameObject); }
             UpdateFlood();
         }
 
@@ -853,12 +1131,18 @@ namespace Amusnet.World
                 bool riding = waveActive && !waveDone && pos.x > front - 6f && c.age < 14f;
                 float targetVx = riding ? -waveSpeedNow : -.4f;
                 float ride = riding ? Floor + WaveHeightNow * Mathf.Lerp(.25f, .55f, Mathf.PerlinNoise(c.age * .6f, i * .37f)) : floodTop - c.sink;
+                if (draining)
+                {
+                    // The water is going: settle on the ground instead of sinking into it, and stop turning.
+                    ride = Mathf.Max(ride, WinWalker.GroundY(pos, Floor) + .2f);
+                    c.spin = Mathf.Lerp(c.spin, 0f, dt * 2f);
+                }
                 c.vel.x = Mathf.MoveTowards(c.vel.x, targetVx, dt * 45f);
                 c.vel.z *= 1f - dt * .6f;
                 c.vel.y = Mathf.Lerp(c.vel.y, (ride - pos.y) * 2.2f, dt * 2.2f);
                 pos += c.vel * dt;
                 c.t.position = pos;
-                if (!riding) c.spin = Mathf.Lerp(c.spin, 4f, dt * .6f);
+                if (!riding && !draining) c.spin = Mathf.Lerp(c.spin, 4f, dt * .6f);
                 c.t.rotation = Quaternion.AngleAxis(c.spin * dt, c.axis) * c.t.rotation;
 
                 // Houses split apart a moment after they're hit, then go under.
@@ -890,6 +1174,7 @@ namespace Amusnet.World
             if (!clip) return null;
             var go = new GameObject("Sfx " + clip.name);
             var a = go.AddComponent<AudioSource>();
+            a.outputAudioMixerGroup = Amusnet.Audio.AudioManager.SfxGroup;
             a.clip = clip; a.loop = loop; a.spatialBlend = 0f; a.volume = GameSettings.SfxVolume * .8f; a.Play();
             if (!loop) Destroy(go, clip.length + .5f);
             return a;

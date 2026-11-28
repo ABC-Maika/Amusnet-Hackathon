@@ -11,7 +11,7 @@ namespace Amusnet.NPC
     [RequireComponent(typeof(NavMeshAgent))]
     public sealed class VillagerAI : MonoBehaviour
     {
-        public enum Activity { Walking, Working, Idle, Investigating, Chasing, Complaining }
+        public enum Activity { Walking, Working, Idle, Investigating, Chasing, Complaining, Fleeing }
 
         [SerializeField] private MessManager mess;
         [SerializeField] private Animator animator;
@@ -28,6 +28,7 @@ namespace Amusnet.NPC
 
         public Activity CurrentActivity { get; private set; }
         private NavMeshAgent agent;
+        private GoatFleeNavigation goatFlee;
         private ShelterState shelter;
         private WingGust gust;
         private Camera view;
@@ -65,10 +66,14 @@ namespace Amusnet.NPC
         private void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
+            goatFlee = new GoatFleeNavigation();
             roamPath = new NavMeshPath();
             if (!mess) mess = FindAnyObjectByType<MessManager>(); // spawned villagers live in a different scene from the scorekeeper
-            shelter = mess.GetComponent<ShelterState>();
-            gust = mess.GetComponent<WingGust>();
+            if (mess)
+            {
+                shelter = mess.GetComponent<ShelterState>();
+                gust = mess.GetComponent<WingGust>();
+            }
             view = Camera.main;
             modelPosition = animator.transform.localPosition;
             modelRotation = animator.transform.localRotation;
@@ -88,15 +93,20 @@ namespace Amusnet.NPC
             return !expressiveRig || animator.HasState(0, hash) ? hash : WatchState;
         }
 
+        float offMeshRetryAt;
+
         private void OnEnable()
         {
-            mess.MessCreated += Notice;
+            if (mess) mess.MessCreated += Notice;
             AngerLevels.TierChanged += OnTierChanged;
+            // Switched back on (after the boat lull, say): the agent lost its path, so pick the routine up again.
+            if (agent && agent.isOnNavMesh && CurrentActivity is Activity.Walking or Activity.Investigating or Activity.Chasing)
+                SetActivity(Activity.Idle, .5f);
         }
 
         private void OnDisable()
         {
-            mess.MessCreated -= Notice;
+            if (mess) mess.MessCreated -= Notice;
             AngerLevels.TierChanged -= OnTierChanged;
         }
 
@@ -112,7 +122,8 @@ namespace Amusnet.NPC
 
         private void Notice(Interactable source, int amount)
         {
-            if (!Live || !agent.isOnNavMesh || !source
+            // A chase (and its swing) is not dropped for every new noise.
+            if (!Live || CurrentActivity is Activity.Fleeing or Activity.Chasing || !agent.isOnNavMesh || !source
                 || (source.transform.position - transform.position).sqrMagnitude > HearingRadius * HearingRadius) return;
             if (expressiveRig && Time.time >= takeNoticeAfter)
             {
@@ -126,7 +137,30 @@ namespace Amusnet.NPC
 
         private void Update()
         {
-            if (!agent.isOnNavMesh) return;
+            bool fleeing = CurrentActivity == Activity.Fleeing;
+            if (goatFlee.Update(agent, Live, fleeing))
+            {
+                if (!fleeing)
+                {
+                    startledUntil = 0f;
+                    SetActivity(Activity.Fleeing, 0f);
+                }
+                Animate();
+                return;
+            }
+
+            if (!agent.isOnNavMesh)
+            {
+                // Knocked off the mesh (a goat crater, a far spawn): look for it again now and then instead of freezing.
+                if (Time.time >= offMeshRetryAt)
+                {
+                    offMeshRetryAt = Time.time + .5f;
+                    if (NavMesh.SamplePosition(transform.position, out var back, 4f, agent.areaMask)) agent.Warp(back.position);
+                }
+                return;
+            }
+            if (fleeing)
+                SetActivity(Activity.Idle, 2f);
             // Outside live play nobody keeps hunting the butterfly: back to the everyday routine.
             if (!Live && CurrentActivity is Activity.Investigating or Activity.Chasing) SetActivity(Activity.Idle, 2f);
             remaining -= Time.deltaTime;
@@ -226,16 +260,17 @@ namespace Amusnet.NPC
             CurrentActivity = activity;
             remaining = seconds;
             swingAt = 0f;
-            if (activity is Activity.Investigating or Activity.Chasing or Activity.Complaining)
+            if (activity is Activity.Investigating or Activity.Chasing or Activity.Complaining or Activity.Fleeing)
                 dailyRoutine?.Interrupt();
-            bool travelling = activity is Activity.Walking or Activity.Investigating or Activity.Chasing;
+            bool travelling = activity is Activity.Walking or Activity.Investigating or Activity.Chasing or Activity.Fleeing;
             if (agent.isOnNavMesh)
             {
                 if (!travelling) agent.ResetPath();
                 agent.isStopped = !travelling;
                 float baseSpeed = activity == Activity.Chasing ? 3.8f : activity == Activity.Investigating ? 2.6f : 1.65f;
                 // Angry villagers only hurry when they are after the butterfly.
-                agent.speed = travelling && activity != Activity.Walking ? baseSpeed * AngerSpeed : baseSpeed;
+                agent.speed = activity == Activity.Fleeing ? 5.2f :
+                    travelling && activity != Activity.Walking ? baseSpeed * AngerSpeed : baseSpeed;
             }
             var tier = Anger ? Anger.Tier : AngerTier.Calm;
             bubble.text = activity switch
@@ -248,6 +283,7 @@ namespace Amusnet.NPC
                     AngerTier.Annoyed => "Swat it!",
                     _ => "Hey!"
                 },
+                Activity.Fleeing => "Run!",
                 Activity.Complaining => tier >= AngerTier.Angry ? "That butterfly again!" : "What a mess!",
                 _ => ""
             };
@@ -285,8 +321,9 @@ namespace Amusnet.NPC
             bool useNet = CanUse(AngerTools.Net), useSwatter = !useNet && CanUse(AngerTools.Swatter);
             if (useNet && !net) HeldTool();
             if (useSwatter && !swatter) HeldTool();
-            if (net) net.gameObject.SetActive(useNet);
-            if (swatter) swatter.gameObject.SetActive(useSwatter);
+            bool fleeing = CurrentActivity == Activity.Fleeing;
+            if (net) net.gameObject.SetActive(useNet && !fleeing);
+            if (swatter) swatter.gameObject.SetActive(useSwatter && !fleeing);
         }
 
         private void Swing()

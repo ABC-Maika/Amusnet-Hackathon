@@ -123,13 +123,16 @@ namespace Butterfly.Death
 
                 case State.Cooldown:
                     timer -= Time.deltaTime;
-                    if (timer <= 0f) Enter(State.Idle, null);
+                    // Reset brings the strike pose back (the frog's tongue only retracts on it after a miss).
+                    if (timer <= 0f) Enter(State.Idle, resetTrigger);
                     break;
             }
         }
 
         void Attack(bool hit)
         {
+            Amusnet.Audio.AudioManager.Play(this is ZapperLampDeath ? Amusnet.Audio.SoundCue.Zap : Amusnet.Audio.SoundCue.Swish,
+                transform.position, .45f, this is FrogDeath ? 1.45f : 1f, 22f);
             if (animator && !string.IsNullOrEmpty(strikeTrigger)) animator.SetTrigger(strikeTrigger);
             Current = State.Cooldown;
             timer = cooldown;
@@ -147,6 +150,9 @@ namespace Butterfly.Death
 
         void Enter(State s, string trigger)
         {
+            // The charge-up starts: warn the player the same moment the bar appears.
+            if (s == State.Warning && Current == State.Idle)
+                Amusnet.Audio.AudioManager.Play(Amusnet.Audio.SoundCue.Warning, transform.position, .3f, 1f, warnRadius + 10f);
             Current = s;
             timer = s switch
             {

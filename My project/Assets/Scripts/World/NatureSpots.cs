@@ -54,18 +54,11 @@ public sealed class NatureSpots : MonoBehaviour
             shelter = player.GetComponentInChildren<ShelterState>();
             flight = player.GetComponentInChildren<ButterflyController>();
         }
-        var map = SceneManager.GetActiveScene();
-        if (container != null && map.isLoaded && map != gameObject.scene)
-            Build(map);
-        else
-            MapLoader.WhenReady(Build);
+        Build(gameObject.scene);
     }
-
-    void OnDisable() => MapLoader.MapReady -= Build;
 
     void Build(Scene map)
     {
-        MapLoader.MapReady -= Build;
         if (container != null && markers.ContainsKey(Kind.Hide) && markers.ContainsKey(Kind.Boost))
             return;
         if (container != null)
@@ -159,6 +152,7 @@ public sealed class NatureSpots : MonoBehaviour
         var butterfly = other.GetComponentInParent<ButterflyController>();
         if (butterfly == null) return;
         butterfly.ApplySpeedBoost(boostFactor, boostSeconds);
+        Amusnet.Audio.AudioManager.PlayFlat(Amusnet.Audio.SoundCue.Sparkle, .4f);
         spot.readyAt = Time.time + rechargeSeconds;
         if (spot.marker != null) spot.marker.Emit(40);
         nextMarkerPass = 0f; // hide its marker while it recharges

@@ -119,9 +119,17 @@ namespace Butterfly.Death
 
             var victim = butterfly.gameObject;
             if (PredatorBird.Instance != null)
-                PredatorBird.Instance.Strike(victim, () => DeathManager.Instance.Die(bird, victim));
+                PredatorBird.Instance.Strike(victim, () => TryKill(victim));
             else
-                DeathManager.Instance.Die(bird, victim);
+                TryKill(victim);
+        }
+
+        // The kill can be refused (a cinematic or the win started during the dive): then start the meter over
+        // instead of leaving it stuck at 100% with the bird hovering for the rest of the run.
+        void TryKill(GameObject victim)
+        {
+            DeathManager.Instance.Die(bird, victim);
+            if (!DeathManager.Instance.IsDying) ResetMeter();
         }
 
         /// <summary>For a new run.</summary>

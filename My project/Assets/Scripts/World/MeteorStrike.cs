@@ -14,7 +14,8 @@ using Random = UnityEngine.Random;
 /// meteorite hits the village at a random moment that day. The screen goes black, a shot follows the meteorite
 /// down through the sky, then a wide shot shows it hit the village and blow it apart in a mushroom cloud. The run
 /// ends through the win screen ("You lost, but your enemies lost too."). Plays through GameFlow.Win(), so gameplay, deaths and pause stop meanwhile.
-/// Everything is built from primitives and particles, no assets. Added to the GameFlow object at load.
+/// Everything is built from primitives and particles, no assets. Village carries a "Meteor Strike" object; in maps
+/// without one it is added to the GameFlow object at load.
 /// </summary>
 public class MeteorStrike : MonoBehaviour
 {
@@ -49,12 +50,17 @@ public class MeteorStrike : MonoBehaviour
     bool lit;
     float shake;
 
+    /// <summary>Raised the frame the meteorite lands (impact point, village radius), so other endings can react:
+    /// the tsunami's flood boils away, for one.</summary>
+    public static event Action<Vector3, float> Impacted;
+
     /// <summary>Starts the meteorite right now (testing). Only during live play.</summary>
     [ContextMenu("Strike now")]
     public void StrikeNow()
     {
         var flow = GameFlow.Instance;
         if (flow == null || !flow.IsRunning || playing) return;
+        if (DeathManager.Instance != null && DeathManager.Instance.IsDying) return; // the death camera owns the view
         var previous = flow.WinCinematic;
         flow.WinCinematic = Play;
         flow.Win();
@@ -75,7 +81,16 @@ public class MeteorStrike : MonoBehaviour
     static void Attach()
     {
         var flow = GameFlow.Instance;
-        if (flow != null && !flow.GetComponent<MeteorStrike>()) flow.gameObject.AddComponent<MeteorStrike>();
+        if (flow != null && !FindAnyObjectByType<MeteorStrike>()) flow.gameObject.AddComponent<MeteorStrike>();
+    }
+
+    // A meteorite placed in the map (Village has one) wins over the copy riding on GameFlow, so only one rolls.
+    void Awake()
+    {
+        var flow = GameFlow.Instance;
+        if (flow == null || flow.gameObject == gameObject) return;
+        var rider = flow.GetComponent<MeteorStrike>();
+        if (rider != null && !rider.playing) Destroy(rider);
     }
 
     void Update()
@@ -90,6 +105,7 @@ public class MeteorStrike : MonoBehaviour
         float dayLength = weather ? weather.dayLength : fallbackDayLength;
         float progress = weather ? weather.DayProgress : runTime / fallbackDayLength;
         int day = Mathf.FloorToInt(progress);
+        if (rolledDay < 0) rolledDay = day; // the day the run starts on is not a new day: no roll until the next one
         if (day != rolledDay)
         {
             rolledDay = day;
@@ -147,6 +163,8 @@ public class MeteorStrike : MonoBehaviour
         captionAlpha = 0f;
 
         // 2. Sky shot: the camera rides beside the meteorite as it dives towards the village below.
+        // The roar is timed to land with the impact (skyShot + impactShot is about its length).
+        AudioManager.PlayFlat(SoundCue.Meteor, .7f);
         float skyEnd = 0.7f;
         for (float t = 0f; t < skyShot; t += Time.deltaTime)
         {
@@ -204,7 +222,7 @@ public class MeteorStrike : MonoBehaviour
             {
                 float back = 1f - (1f - k) * (1f - k);
                 Vector3 drift = (Flat(camPos - center)).normalized * (back * radius * 1.6f) + Vector3.up * (back * radius * 0.5f);
-                cam.transform.position = camPos + drift + Random.insideUnitSphere * shake * 0.8f;
+                cam.transform.position = camPos + drift + Random.insideUnitSphere * shake * 0.8f * GameSettings.ShakeScale;
                 Vector3 look = center + Vector3.up * Mathf.Lerp(8f, radius * 1.1f, back);
                 cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation,
                     Quaternion.LookRotation(look - cam.transform.position), 3f * Time.deltaTime);
@@ -265,7 +283,8 @@ public class MeteorStrike : MonoBehaviour
         var houses = FindObjectsByType<Destructible>();
         Vector3 sum = Vector3.zero;
         int n = 0;
-        foreach (var d in houses) if (d.Type == Destructible.Kind.House) { sum += d.transform.position; n++; }
+        // Bounds, not the transform: the tsunami carries the houses' transforms off west before hiding them.
+        foreach (var d in houses) if (d.Type == Destructible.Kind.House) { sum += d.Bounds.center; n++; }
         if (n > 0) center = sum / n;
         else if (GameObject.Find("Fountain") is { } fountain) center = fountain.transform.position;
         else center = Camera.main ? Camera.main.transform.position : Vector3.zero;
@@ -273,7 +292,7 @@ public class MeteorStrike : MonoBehaviour
 
         radius = 25f;
         foreach (var d in houses)
-            if (d.Type == Destructible.Kind.House) radius = Mathf.Max(radius, Vector3.Distance(Flat(d.transform.position), Flat(center)));
+            if (d.Type == Destructible.Kind.House) radius = Mathf.Max(radius, Vector3.Distance(Flat(d.Bounds.center), Flat(center)));
         radius = Mathf.Min(radius, 120f);
     }
 
@@ -282,6 +301,7 @@ public class MeteorStrike : MonoBehaviour
     void Explode(Vector3 center, float radius)
     {
         float blast = radius + 15f;
+        Impacted?.Invoke(center, radius);
         MushroomCloud(center, radius);
         // Houses going up all over the village.
         for (int i = 0; i < 12; i++)
@@ -788,7 +808,11 @@ public class MeteorStrike : MonoBehaviour
 
     static Material soft;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() => soft = null;
+    static void ResetStatics()
+    {
+        soft = null;
+        Impacted = null; // domain reload is off: drop listeners left from the previous Play Mode session
+    }
 
     // A round soft-edged particle.
     static Material SoftMaterial()

@@ -39,6 +39,16 @@ namespace Amusnet.World
             new GameObject("Orchard Catastrophe").AddComponent<OrchardCatastrophe>().Begin(fallPoint);
         }
 
+        void OnEnable() => MeteorStrike.Impacted += OnMeteorImpact;
+        void OnDisable() => MeteorStrike.Impacted -= OnMeteorImpact;
+
+        // The meteor buries the spring: the geyser stops instead of spraying on through the mushroom cloud.
+        void OnMeteorImpact(Vector3 at, float radius)
+        {
+            StopAllCoroutines();
+            foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        }
+
         void OnDestroy()
         {
             if (active == this) active = null;

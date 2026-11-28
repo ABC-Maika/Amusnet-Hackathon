@@ -51,10 +51,44 @@ namespace Butterfly.UI
             public bool done;
             public float doneAt;
             public float flash;
+            public string mission;   // "" for the general starter tasks; otherwise the ending the task belongs to
+            public int step;         // 1-based order within its ending
+            public long touched;     // when it was last posted/advanced, so the newest ending wins
         }
 
         readonly List<Row> rows = new List<Row>();
         float survived;
+        long touchCounter;
+        string activeMission = "";
+        GameObject titleRow;
+
+        /// <summary>The ending whose tasks are on show ("" while only the general tasks show).</summary>
+        public static string ActiveMission => Instance != null ? Instance.activeMission : "";
+
+        /// <summary>1-based step of a task within its ending (0 for general tasks or unknown ids). Pointers use it for their 1, 2, 3.</summary>
+        public static int StepNumber(string id)
+        {
+            var r = Instance != null ? Instance.Find(id) : null;
+            return r != null ? r.step : 0;
+        }
+
+        // Task ids are "<ending>.<task>" or "<ending>_<task>"; ids without a separator are the general starter tasks.
+        static string MissionOf(string id)
+        {
+            int cut = id.IndexOfAny(new[] { '.', '_' });
+            return cut > 0 ? id.Substring(0, cut) : "";
+        }
+
+        static string MissionTitle(string mission)
+        {
+            switch (mission)
+            {
+                case "goat": return "Goat & Laundry";
+                case "orchard": return "Orchard Chase";
+                case "campfire": return "Campfire Night";
+                default: return mission.Length > 0 ? char.ToUpper(mission[0]) + mission.Substring(1) : "Tasks";
+            }
+        }
 
         static readonly Color Cream = new Color(0.96f, 0.92f, 0.82f);
         static readonly Color Muted = new Color(0.62f, 0.66f, 0.56f);
@@ -80,13 +114,16 @@ namespace Butterfly.UI
             if (r == null) r = Instance.Add(new TaskDef { id = id, text = text, target = Mathf.Max(1, target) });
             r.def.text = text;
             r.def.target = Mathf.Max(1, target);
+            Instance.Touch(r);
             Instance.SetValue(r, progress);
         }
 
         public static void Progress(string id, int value)
         {
             var r = Instance != null ? Instance.Find(id) : null;
-            if (r != null) Instance.SetValue(r, value);
+            if (r == null) return;
+            if (value > r.value) Instance.Touch(r);
+            Instance.SetValue(r, value);
         }
 
         public static void Complete(string id)
@@ -122,9 +159,57 @@ namespace Butterfly.UI
                 label = go.transform.Find("Label")?.GetComponent<Text>(),
                 progress = go.transform.Find("Progress")?.GetComponent<Text>(),
             };
+            r.mission = MissionOf(def.id);
+            r.step = r.mission.Length == 0 ? 0 : 1 + rows.FindAll(o => o.mission == r.mission).Count;
             rows.Add(r);
+            Touch(r);
             Refresh(r);
             return r;
+        }
+
+        // Starting or advancing a task of an ending makes that ending the one on show.
+        void Touch(Row r)
+        {
+            r.touched = ++touchCounter;
+            if (r.mission.Length > 0) activeMission = r.mission;
+        }
+
+        // Shows only the active ending's tasks (or the general ones while no ending is under way) plus an ending title row.
+        void ApplyMission()
+        {
+            if (activeMission.Length > 0 && !rows.Exists(r => r.mission == activeMission))
+            {
+                // That ending has no tasks left: fall back to the most recently touched ending that still has some.
+                activeMission = "";
+                long best = -1;
+                foreach (var r in rows)
+                    if (r.mission.Length > 0 && r.touched > best) { best = r.touched; activeMission = r.mission; }
+            }
+            foreach (var r in rows)
+            {
+                bool show = r.mission == activeMission;
+                if (r.go && r.go.activeSelf != show) r.go.SetActive(show);
+            }
+            UpdateTitle();
+        }
+
+        void UpdateTitle()
+        {
+            bool want = activeMission.Length > 0 && rowTemplate && list;
+            if (want && !titleRow)
+            {
+                titleRow = Instantiate(rowTemplate, list);
+                titleRow.name = "Mission_Title";
+                foreach (var img in titleRow.GetComponentsInChildren<Image>(true)) img.enabled = false;
+                var p = titleRow.transform.Find("Progress")?.GetComponent<Text>();
+                if (p) p.text = "";
+            }
+            if (!titleRow) return;
+            titleRow.SetActive(want);
+            if (!want) return;
+            titleRow.transform.SetAsFirstSibling();
+            var label = titleRow.transform.Find("Label")?.GetComponent<Text>();
+            if (label) { label.text = MissionTitle(activeMission).ToUpperInvariant(); label.color = Amber; label.fontStyle = FontStyle.Bold; }
         }
 
         void SetValue(Row r, int value)
@@ -135,6 +220,7 @@ namespace Butterfly.UI
             {
                 r.done = true;
                 r.doneAt = Time.unscaledTime;
+                Amusnet.Audio.AudioManager.PlayFlat(Amusnet.Audio.SoundCue.TaskDone, .45f);
                 r.flash = 1f;
             }
             Refresh(r);
@@ -144,7 +230,7 @@ namespace Butterfly.UI
         {
             if (r.label)
             {
-                r.label.text = r.def.text;
+                r.label.text = r.step > 0 ? $"{r.step}. {r.def.text}" : r.def.text;
                 r.label.color = r.done ? Muted : Cream;
             }
             if (r.progress)
@@ -163,7 +249,7 @@ namespace Butterfly.UI
                 return;
             }
             if (PauseMenu.IsPaused) return;
-            survived += Time.deltaTime;
+            if (GameFlow.Instance == null || GameFlow.Instance.IsRunning) survived += Time.deltaTime; // not on the menu, death cam or win cinematic
 
             foreach (var r in rows.ToArray())
             {
@@ -183,7 +269,8 @@ namespace Butterfly.UI
                 }
             }
 
-            if (group) group.alpha = Mathf.MoveTowards(group.alpha, rows.Count > 0 ? 1f : 0f, Time.unscaledDeltaTime * 3f);
+            ApplyMission();
+            if (group) group.alpha = Mathf.MoveTowards(group.alpha, rows.Exists(r => r.mission == activeMission) ? 1f : 0f, Time.unscaledDeltaTime * 3f);
         }
 
         void Track(Row r)

@@ -813,7 +813,7 @@ namespace Amusnet.World
         {
             Vector3 dir = target - t.position;
             if (dir.sqrMagnitude < 0.0001f) return;
-            t.rotation = Quaternion.Slerp(t.rotation, Quaternion.LookRotation(dir), 0.2f);
+            t.rotation = Quaternion.Slerp(t.rotation, Quaternion.LookRotation(dir), 1f - Mathf.Exp(-12f * Time.deltaTime)); // same turn rate at any frame rate
         }
 
         TextMesh MakeBubble(Transform parent)

@@ -2,30 +2,79 @@
     <ui:Style src="Common.uss" />
     <ui:VisualElement name="settings" class="card settings">
         <ui:Label text="Settings" class="section-title reveal" />
-        <ui:VisualElement class="setting-row reveal delay-1">
-            <ui:Label text="Master volume" class="setting-label" />
-            <ui:Slider name="masterVolume" low-value="0" high-value="1" fill="true" class="slider" />
-            <ui:Label name="masterVolumeValue" text="80%" class="setting-value" />
+        <ui:VisualElement class="settings-tabs reveal delay-1">
+            <ui:Button name="settingsTabAudio" text="AUDIO" class="settings-tab" />
+            <ui:Button name="settingsTabControls" text="CONTROLS" class="settings-tab" />
+            <ui:Button name="settingsTabGeneral" text="GENERAL" class="settings-tab" />
         </ui:VisualElement>
-        <ui:VisualElement class="setting-row reveal delay-1">
-            <ui:Label text="Music" class="setting-label" />
-            <ui:Slider name="musicVolume" low-value="0" high-value="1" fill="true" class="slider" />
-            <ui:Label name="musicVolumeValue" text="80%" class="setting-value" />
+
+        <ui:VisualElement name="settingsPageAudio" class="settings-page reveal delay-2">
+            <ui:VisualElement class="setting-row">
+                <ui:Label text="Master volume" class="setting-label" />
+                <ui:Slider name="masterVolume" low-value="0" high-value="1" fill="true" class="slider" />
+                <ui:Label name="masterVolumeValue" text="80%" class="setting-value" />
+            </ui:VisualElement>
+            <ui:VisualElement class="setting-row">
+                <ui:Label text="Music" class="setting-label" />
+                <ui:Slider name="musicVolume" low-value="0" high-value="1" fill="true" class="slider" />
+                <ui:Label name="musicVolumeValue" text="80%" class="setting-value" />
+            </ui:VisualElement>
+            <ui:VisualElement class="setting-row">
+                <ui:Label text="Ambience" class="setting-label" />
+                <ui:Slider name="ambienceVolume" low-value="0" high-value="1" fill="true" class="slider" />
+                <ui:Label name="ambienceVolumeValue" text="80%" class="setting-value" />
+            </ui:VisualElement>
+            <ui:VisualElement class="setting-row">
+                <ui:Label text="Sound effects" class="setting-label" />
+                <ui:Slider name="sfxVolume" low-value="0" high-value="1" fill="true" class="slider" />
+                <ui:Label name="sfxVolumeValue" text="80%" class="setting-value" />
+            </ui:VisualElement>
+            <ui:VisualElement class="setting-row">
+                <ui:Label text="Interface" class="setting-label" />
+                <ui:Slider name="interfaceVolume" low-value="0" high-value="1" fill="true" class="slider" />
+                <ui:Label name="interfaceVolumeValue" text="80%" class="setting-value" />
+            </ui:VisualElement>
         </ui:VisualElement>
-        <ui:VisualElement class="setting-row reveal delay-2">
-            <ui:Label text="Sound effects" class="setting-label" />
-            <ui:Slider name="sfxVolume" low-value="0" high-value="1" fill="true" class="slider" />
-            <ui:Label name="sfxVolumeValue" text="80%" class="setting-value" />
+
+        <ui:VisualElement name="settingsPageControls" class="settings-page reveal delay-2">
+            <ui:VisualElement class="setting-row">
+                <ui:Label text="Invert flight (mouse up dives)" class="setting-label setting-label--wide" />
+                <ui:Toggle name="invertFlight" class="switch" />
+            </ui:VisualElement>
+            <ui:VisualElement class="setting-row">
+                <ui:Label text="Toggle boost (tap Shift)" class="setting-label setting-label--wide" />
+                <ui:Toggle name="toggleBoost" class="switch" />
+            </ui:VisualElement>
+            <ui:VisualElement class="key-list">
+                <ui:VisualElement class="key-row"><ui:Label text="W / S" class="key-chip" /><ui:Label text="Speed up / brake" class="key-action" /></ui:VisualElement>
+                <ui:VisualElement class="key-row"><ui:Label text="A / D" class="key-chip" /><ui:Label text="Turn" class="key-action" /></ui:VisualElement>
+                <ui:VisualElement class="key-row"><ui:Label text="Mouse" class="key-chip" /><ui:Label text="Climb / dive, look" class="key-action" /></ui:VisualElement>
+                <ui:VisualElement class="key-row"><ui:Label text="Shift" class="key-chip" /><ui:Label text="Boost" class="key-action" /></ui:VisualElement>
+                <ui:VisualElement class="key-row"><ui:Label text="Space" class="key-chip" /><ui:Label text="Pollen" class="key-action" /></ui:VisualElement>
+                <ui:VisualElement class="key-row"><ui:Label text="E" class="key-chip" /><ui:Label text="Interact" class="key-action" /></ui:VisualElement>
+                <ui:VisualElement class="key-row"><ui:Label text="Esc" class="key-chip" /><ui:Label text="Pause" class="key-action" /></ui:VisualElement>
+            </ui:VisualElement>
         </ui:VisualElement>
-        <ui:VisualElement class="setting-row reveal delay-2">
-            <ui:Label text="Mouse sensitivity" class="setting-label" />
-            <ui:Slider name="sensitivity" low-value="0.2" high-value="3" fill="true" class="slider" />
-            <ui:Label name="sensitivityValue" text="1.0x" class="setting-value" />
+
+        <ui:VisualElement name="settingsPageGeneral" class="settings-page reveal delay-2">
+            <ui:VisualElement class="setting-row">
+                <ui:Label text="Fullscreen" class="setting-label setting-label--wide" />
+                <ui:Toggle name="fullscreen" class="switch" />
+            </ui:VisualElement>
+            <ui:VisualElement class="setting-row">
+                <ui:Label text="VSync (smoother, caps the frame rate)" class="setting-label setting-label--wide" />
+                <ui:Toggle name="vsync" class="switch" />
+            </ui:VisualElement>
+            <ui:VisualElement class="setting-row">
+                <ui:Label text="Camera shake" class="setting-label setting-label--wide" />
+                <ui:Toggle name="cameraShake" class="switch" />
+            </ui:VisualElement>
+            <ui:VisualElement class="setting-row">
+                <ui:Label text="Task arrows on screen" class="setting-label setting-label--wide" />
+                <ui:Toggle name="taskArrows" class="switch" />
+            </ui:VisualElement>
         </ui:VisualElement>
-        <ui:VisualElement class="setting-row reveal delay-3">
-            <ui:Label text="Fullscreen" class="setting-label" />
-            <ui:Toggle name="fullscreen" class="switch" />
-        </ui:VisualElement>
+
         <ui:VisualElement class="reveal delay-4 settings-back" picking-mode="Ignore">
             <ui:VisualElement class="pbtn-wrap pbtn-wrap--compact">
                 <ui:VisualElement class="pbtn-glow--outer" picking-mode="Ignore" />

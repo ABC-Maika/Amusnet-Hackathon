@@ -126,6 +126,18 @@ namespace Amusnet.World
         Vector3 houseDoor => houseApproach.position;
         Vector3 bucketSpot => bucketHome.position;
 
+        void OnEnable() => MeteorStrike.Impacted += OnMeteorImpact;
+        void OnDisable() => MeteorStrike.Impacted -= OnMeteorImpact;
+
+        // The meteor flattens the cottage: its roof fire must not stay hanging in the air where the roof was.
+        void OnMeteorImpact(Vector3 at, float radius)
+        {
+            if (houseFlameRoot) houseFlameRoot.gameObject.SetActive(false);
+            if (houseSmokeFx) houseSmokeFx.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            if (houseLight) houseLight.enabled = false;
+            if (houseAudio != null) houseAudio.Gain = 0f;
+        }
+
         void Start()
         {
             cam = Camera.main;
@@ -524,6 +536,9 @@ namespace Amusnet.World
             foreach (var agent in agents)
             {
                 if (!agent || agent.gameObject.scene != gameObject.scene || !agent.isActiveAndEnabled || !agent.isOnNavMesh) continue;
+                // The padded boxes leave a thin walkable strip along the walls: warping a walking agent out of it every
+                // frame made it hop and threw its path away. Only nudge agents standing still.
+                if (agent.hasPath || agent.pathPending) continue;
                 Vector3 position = agent.transform.position;
                 Vector3 outside = OutsideBuildings(position);
                 if ((outside - position).sqrMagnitude < 0.0001f) continue;

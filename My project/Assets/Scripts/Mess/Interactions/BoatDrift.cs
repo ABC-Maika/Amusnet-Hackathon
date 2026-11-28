@@ -91,7 +91,8 @@ namespace Amusnet.Mess
         private void Cut()
         {
             var manager = FindAnyObjectByType<MessManager>();
-            if (manager) { if (TryInteract(manager)) return; }
+            // With a MessManager the cut only happens when it scores (not while paused or in a cinematic).
+            if (manager) { TryInteract(manager); return; }
             if (!HasInteracted && locked == 0f && !drifting) OnInteracted(null);
         }
 
@@ -103,8 +104,9 @@ namespace Amusnet.Mess
 
         private void Update()
         {
-            if (NearRope) TimeSlow.Hold(0.4f);
-            if (CanCut)
+            bool live = GameFlow.Instance == null || GameFlow.Instance.IsRunning;
+            if (live && NearRope) TimeSlow.Hold(0.4f);
+            if (live && CanCut)
             {
                 // Closest boat in range owns the prompt and the key.
                 if (!prompting || prompting == this || !prompting.CanCut ||
@@ -127,6 +129,8 @@ namespace Amusnet.Mess
                 p += flow * (speed * Time.deltaTime);
                 if (!snapped) p.z = Mathf.Lerp(p.z, RiverLane.ZAt(p.x, laneZ), 1f - Exp(snapped ? 0f : 2f));
                 if (speed < 0.02f && p.x >= stopX) HasArrived = true;
+                // Nothing broke it on the way: it rolls over against the weir (Capsize had lost its caller).
+                if (!capsized && !snapped && !Escaping && speed < 0.05f && p.x >= stopX) Capsize();
                 if (Escaping && p.x >= stopX) { HasArrived = true; float gy = Terrain.activeTerrain ? Terrain.activeTerrain.SampleHeight(p) + Terrain.activeTerrain.transform.position.y : surfaceY; surfaceY = Mathf.Max(waterY, gy + 0.15f); }
                 // Nose first: turn until the bow points downstream.
                 float want = Mathf.Atan2(flow.x, flow.z) * Mathf.Rad2Deg - Mathf.Atan2(bowLocal.x, bowLocal.z) * Mathf.Rad2Deg;
