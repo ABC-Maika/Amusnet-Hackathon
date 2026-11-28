@@ -24,6 +24,17 @@ namespace Amusnet.Mess
 
         public Kind Type => kind;
         public bool IsDestroyed { get; private set; }
+        public Bounds Bounds => bounds;
+        public static IReadOnlyList<Destructible> All => all;
+
+        /// <summary>Marks this as destroyed (colliders off, Collapsed fired) without the built-in collapse, so a caller can animate it.</summary>
+        public void Wash()
+        {
+            if (IsDestroyed) return;
+            IsDestroyed = true;
+            foreach (var c in colliders) if (c) c.enabled = false;
+            Collapsed?.Invoke(this);
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() { all.Clear(); Collapsed = null; }
