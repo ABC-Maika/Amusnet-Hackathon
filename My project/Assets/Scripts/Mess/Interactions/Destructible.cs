@@ -61,7 +61,7 @@ namespace Amusnet.Mess
         {
             foreach (var d in all.ToArray())
             {
-                if (!d || d.IsDestroyed) continue;
+                if (!d || d.IsDestroyed || !d.gameObject.activeInHierarchy) continue; // hidden (burned down): nothing to blow up
                 // Big things (bridges, houses) feel the blast across their whole footprint.
                 if ((d.bounds.ClosestPoint(origin) - origin).sqrMagnitude <= radius * radius) d.Collapse(origin, power);
             }

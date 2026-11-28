@@ -31,12 +31,14 @@ public sealed class ButterflyPollen : MonoBehaviour
 
     private void Update()
     {
-        SetEmitting((!player || !player.InGoatCinematic) && Keyboard.current?.spaceKey.isPressed == true);
+        bool live = GameFlow.Instance == null || GameFlow.Instance.IsRunning; // no pollen on menus, end screens or while paused
+        SetEmitting(live && (!player || !player.InGoatCinematic) && Keyboard.current?.spaceKey.isPressed == true);
     }
 
     private void OnDisable()
     {
-        if (Active == this) Active = null;
+        // Hand over to another live pollen (the map's preview rig is switched off after the player's pollen woke up).
+        if (Active == this) { Active = null; var other = FindAnyObjectByType<ButterflyPollen>(); if (other != this) Active = other; }
         if (trail != null)
             SetEmitting(false);
     }

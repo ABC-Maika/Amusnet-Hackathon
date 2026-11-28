@@ -147,6 +147,8 @@ namespace Butterfly.Death
         IEnumerator StrikeRoutine(GameObject victim, System.Action onEaten)
         {
             IsStriking = true;
+            // The strike moves the bird itself; circling resumes from where it ends, not from before the dive.
+            void EndStrike() { smoothPos = transform.position; IsStriking = false; }
             Amusnet.Audio.AudioManager.Play(Amusnet.Audio.SoundCue.Screech, transform.position, .65f, 1f, 90f);
 
             // In the orchard, keep steering available during the dive so the player can thread the ladder.
@@ -163,13 +165,13 @@ namespace Butterfly.Death
             // 1. dive
             while (true)
             {
-                if (!victim) { IsStriking = false; yield break; }
+                if (!victim) { EndStrike(); yield break; }
                 Vector3 mouthDir = (victim.transform.position - transform.position);
                 float dist = mouthDir.magnitude;
                 Vector3 step = Vector3.ClampMagnitude(mouthDir, diveSpeed * Time.deltaTime);
                 if (orchard && orchard.TryClipLadder(victim.transform, transform.position, transform.position + step))
                 {
-                    IsStriking = false;
+                    EndStrike();
                     orchardRecovery = float.PositiveInfinity;
                     if (PredatorMeter.Instance) PredatorMeter.Instance.ResetMeter();
                     yield break;
@@ -188,6 +190,7 @@ namespace Butterfly.Death
             Vector3 startScale = victim.transform.localScale;
             while (t < attackSeconds)
             {
+                if (!victim) { EndStrike(); yield break; }
                 t += Time.deltaTime;
                 Vector3 mouth = transform.position + transform.forward * mouthDistance;
                 Vector3 toVictim = victim.transform.position - mouth;
@@ -229,7 +232,7 @@ namespace Butterfly.Death
             }
 
             // bird keeps circling afterwards
-            IsStriking = false;
+            EndStrike();
             ResolveButterfly();
         }
     }

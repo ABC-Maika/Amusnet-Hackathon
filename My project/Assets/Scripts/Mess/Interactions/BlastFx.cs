@@ -331,6 +331,7 @@ namespace Amusnet.Mess
 
         private void OnGUI()
         {
+            if (lines.Count == 0) return;
             lines.RemoveAll(l => l.until < Time.unscaledTime);
             float k = Screen.height / 1080f;
             var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(30 * k), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };

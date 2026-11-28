@@ -61,6 +61,8 @@ namespace Amusnet.Mess
 
         private void Update()
         {
+            // No stalking on the menu, and no mash input counted while paused or in a cinematic.
+            if (GameFlow.Instance != null && !GameFlow.Instance.IsRunning) return;
             float dt = Time.deltaTime;
             float wag = Mathf.Sin((Time.time + seed) * (state == State.Swim ? 6f : 14f));
             if (model) model.localRotation = Quaternion.Euler(0f, wag * (state == State.Swim ? 8f : 16f), 0f) * Quaternion.Euler(modelEuler);

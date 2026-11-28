@@ -123,7 +123,8 @@ namespace Butterfly.Death
 
                 case State.Cooldown:
                     timer -= Time.deltaTime;
-                    if (timer <= 0f) Enter(State.Idle, null);
+                    // Reset brings the strike pose back (the frog's tongue only retracts on it after a miss).
+                    if (timer <= 0f) Enter(State.Idle, resetTrigger);
                     break;
             }
         }

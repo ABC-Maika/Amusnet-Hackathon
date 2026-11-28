@@ -164,7 +164,7 @@ namespace Butterfly.UI
                 return;
             }
             if (PauseMenu.IsPaused) return;
-            survived += Time.deltaTime;
+            if (GameFlow.Instance == null || GameFlow.Instance.IsRunning) survived += Time.deltaTime; // not on the menu, death cam or win cinematic
 
             foreach (var r in rows.ToArray())
             {

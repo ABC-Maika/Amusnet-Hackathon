@@ -23,7 +23,19 @@ namespace Amusnet.Mess
         private void Update()
         {
             var death = Butterfly.Death.DeathManager.Instance;
-            if (death && death.IsDying) { requested = 1f; touched = false; return; }
+            var flow = GameFlow.Instance;
+            bool dying = death && death.IsDying;
+            if (dying || (flow != null && !flow.IsRunning))
+            {
+                // The death sequence, pause, end screens and cinematics own time. Drop any slow-mo still applied: back to
+                // full speed unless GameFlow has frozen the game (paused, won, lost), which it set itself.
+                if (touched)
+                {
+                    if (dying || flow == null || flow.Current == GameFlow.State.Playing) Time.timeScale = 1f;
+                    Time.fixedDeltaTime = 0.02f;
+                }
+                requested = 1f; touched = false; return;
+            }
             if (requested < 1f)
             {
                 touched = true;
