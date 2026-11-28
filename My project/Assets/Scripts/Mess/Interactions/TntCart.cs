@@ -156,6 +156,10 @@ namespace Amusnet.Mess
             if (fuse <= 0f) Boom();
         }
 
+        // Raised after the cart blows up. Scenarios can borrow the horse (a clone of it) from here.
+        public static event System.Action<TntCart> Exploded;
+        public Transform Horse => horse;
+
         private void Boom()
         {
             Vector3 c = transform.position + Vector3.up * 1.4f;
@@ -176,6 +180,7 @@ namespace Amusnet.Mess
             state = State.Gone;
             goneT = 0f;
             slowT = 1.0f;
+            Exploded?.Invoke(this);
             var parts = new System.Collections.Generic.List<string>();
             if (houses > 0) parts.Add(houses + (houses == 1 ? " house" : " houses"));
             if (trees > 0) parts.Add(trees + (trees == 1 ? " tree" : " trees"));

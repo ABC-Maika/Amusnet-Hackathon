@@ -1,0 +1,1 @@
+PASS: steep swoop missed, side-on swoop clipped, 12 apples spilled, picker landed on hay and entered chase.

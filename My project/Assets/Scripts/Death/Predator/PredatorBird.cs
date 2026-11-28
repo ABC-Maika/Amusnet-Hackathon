@@ -38,6 +38,8 @@ namespace Butterfly.Death
         public float flyAwaySeconds = 2f;
 
         public bool IsStriking { get; private set; }
+        Amusnet.World.OrchardChaseScenario orchard;
+        float orchardRecovery;
 
         Transform butterfly;
         float angle;
@@ -89,7 +91,7 @@ namespace Butterfly.Death
 
         void Update()
         {
-            if (IsStriking) return;
+            if (IsStriking || Time.time < orchardRecovery) return;
             if (butterfly == null) { ResolveButterfly(); return; }
 
             // how close the bird wants to be (0 = far, 1 = on top of the butterfly)
@@ -132,28 +134,51 @@ namespace Butterfly.Death
             StartCoroutine(StrikeRoutine(victim, onEaten));
         }
 
+        public void SetOrchard(Amusnet.World.OrchardChaseScenario scenario) => orchard = scenario;
+
+        public void FlyOrchardRoute(Vector3 next)
+        {
+            FaceMovement(next - transform.position);
+            transform.position = smoothPos = next;
+        }
+
+        public void ResumeAfterOrchard() => orchardRecovery = Time.time + 0.5f;
+
         IEnumerator StrikeRoutine(GameObject victim, System.Action onEaten)
         {
             IsStriking = true;
 
-            // freeze the player's control while the bird has them
+            // In the orchard, keep steering available during the dive so the player can thread the ladder.
             var frozen = new List<Behaviour>();
-            foreach (var mb in victim.GetComponents<MonoBehaviour>())
-                if (mb != null && mb.enabled) { mb.enabled = false; frozen.Add(mb); }
             var rb = victim.GetComponent<Rigidbody>();
-            if (rb != null) rb.isKinematic = true;
+            void FreezeVictim()
+            {
+                foreach (var mb in victim.GetComponents<MonoBehaviour>())
+                    if (mb != null && mb.enabled) { mb.enabled = false; frozen.Add(mb); }
+                if (rb != null) rb.isKinematic = true;
+            }
+            if (!orchard || !orchard.CanClipLadder) FreezeVictim();
 
             // 1. dive
             while (true)
             {
+                if (!victim) { IsStriking = false; yield break; }
                 Vector3 mouthDir = (victim.transform.position - transform.position);
                 float dist = mouthDir.magnitude;
+                Vector3 step = Vector3.ClampMagnitude(mouthDir, diveSpeed * Time.deltaTime);
+                if (orchard && orchard.TryClipLadder(victim.transform, transform.position, transform.position + step))
+                {
+                    IsStriking = false;
+                    orchardRecovery = float.PositiveInfinity;
+                    if (PredatorMeter.Instance) PredatorMeter.Instance.ResetMeter();
+                    yield break;
+                }
                 if (dist <= mouthDistance + 1.2f) break;
-                Vector3 step = mouthDir.normalized * diveSpeed * Time.deltaTime;
                 transform.position += step;
                 FaceMovement(step);
                 yield return null;
             }
+            if (frozen.Count == 0) FreezeVictim();
 
             // 2. bite: attack animation, lunge the last bit, swallow at eatMoment
             if (animator != null && !string.IsNullOrEmpty(attackTrigger)) animator.SetTrigger(attackTrigger);
