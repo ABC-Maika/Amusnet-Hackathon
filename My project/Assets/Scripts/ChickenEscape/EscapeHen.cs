@@ -56,7 +56,7 @@ namespace Amusnet.ChickenEscape
                 1f - Mathf.Exp(-15f * Time.deltaTime));
         }
 
-        public void Step(Vector3 target, EscapeHen[] flock, bool pathOpen, bool enterExit)
+        public void Step(Vector3 target, EscapeHen[] flock, bool pathOpen, bool enterExit, bool crossLane = false)
         {
             if (Saved || InHands) return;
             Vector3 steer = Vector3.zero;
@@ -72,7 +72,7 @@ namespace Amusnet.ChickenEscape
                 float distance = Flat(target - transform.position).magnitude;
                 if (pathOpen && distance > (enterExit ? .08f : 1.22f))
                 {
-                    steer = FollowPath(target);
+                    steer = crossLane ? Flat(target - transform.position).normalized : FollowPath(target);
                     speed = Mathf.Lerp(2.2f, 5.8f, Mathf.InverseLerp(.7f, 4.8f, distance));
                 }
                 else cornerCount = 0;

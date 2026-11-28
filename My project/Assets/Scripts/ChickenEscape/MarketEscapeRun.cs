@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Amusnet.Audio;
 using UnityEngine;
 using UnityEngine.AI;
@@ -18,6 +19,7 @@ namespace Amusnet.ChickenEscape
         const float CallRange = 6.25f;
         const float UntieRange = 2.65f;
         const float UntieHeight = 3.4f;
+        const float LaneLeadIn = 1.35f;
         static readonly Vector2[] ExtraHenSpawns =
         {
             new(-2.63f, 2.98f), new(-1.34f, 2.98f), new(0f, 2.98f), new(1.36f, 2.98f), new(2.67f, 2.98f),
@@ -36,6 +38,7 @@ namespace Amusnet.ChickenEscape
         [SerializeField] ParticleSystem barkWave, rescueBurst;
         [SerializeField, Min(20f)] float chaseDuration = 168f;
 
+        readonly List<EscapeHen> laneGroup = new(FlockLimit);
         static bool skipBondOnRetry;
         VillageChickenEscape village;
         bool skipHostedBond, untieOnStart;
@@ -244,6 +247,11 @@ namespace Amusnet.ChickenEscape
             bool leadingOut = TryExit(lead, out bool dogInOrchard);
             Vector3 followGoal = leadingOut ? (dogInOrchard ? orchardExit.bounds.center : laneExit.bounds.center) : lead;
             followGoal.y = lead.y;
+            if (leadingOut && !dogInOrchard)
+            {
+                if (laneGroup.Count == 0) ArrangeLaneGroup();
+            }
+            else laneGroup.Clear();
 
             hensInPen = false;
             Following = 0;
@@ -252,7 +260,9 @@ namespace Amusnet.ChickenEscape
             {
                 if (hen.Saved || hen.InHands) continue;
                 bool pathOpen = gate.IsOpen || InPen(hen.transform.position) == InPen(lead);
-                hen.Step(followGoal, flock, pathOpen, leadingOut);
+                bool crossLane = false;
+                Vector3 target = laneGroup.Count > 0 ? LaneGoal(hen, followGoal, out crossLane) : followGoal;
+                hen.Step(target, flock, pathOpen, leadingOut, crossLane);
                 Vector3 position = hen.transform.position;
                 passageBlocked |= gate.InPassage(position, .13f);
                 if (hen.Caught) continue;
@@ -282,6 +292,31 @@ namespace Amusnet.ChickenEscape
             LastCatch = taken;
             capturedAt = Time.time;
             AudioManager.Play(SoundCue.Chicken, keeper.transform.position, .48f);
+        }
+
+        void ArrangeLaneGroup()
+        {
+            foreach (var hen in flock)
+                if (hen.Following && !hen.Saved && !hen.Caught)
+                    laneGroup.Add(hen);
+            laneGroup.Sort((a, b) => ToYard(a.transform.position).x.CompareTo(ToYard(b.transform.position).x));
+        }
+
+        Vector3 LaneGoal(EscapeHen hen, Vector3 center, out bool crossLane)
+        {
+            crossLane = false;
+            int index = laneGroup.IndexOf(hen);
+            if (index < 0) return center;
+
+            float availableWidth = Mathf.Max(0f, laneExit.size.x - 1f);
+            float spacing = Mathf.Min(1.15f, availableWidth / Mathf.Max(1, laneGroup.Count - 1));
+            float offset = (index - (laneGroup.Count - 1) * .5f) * spacing;
+            Vector3 local = laneExit.transform.InverseTransformPoint(hen.transform.position) - laneExit.center;
+            float approach = laneExit.size.z * .5f + LaneLeadIn;
+            // Path to the approach, then let the collider guide the last steps across the apron.
+            crossLane = Mathf.Abs(local.x) < laneExit.size.x * .5f && local.z <= approach;
+            float depth = crossLane ? 0f : approach - .46f;
+            return center + laneExit.transform.TransformVector(new Vector3(offset, 0f, depth));
         }
 
         void UntieDog()
@@ -347,7 +382,7 @@ namespace Amusnet.ChickenEscape
                     closest = hen;
                 }
                 if (!closest) break;
-                closest.HearBark();
+                if (closest.HearBark()) laneGroup.Clear();
             }
             barkWave.transform.SetPositionAndRotation(origin + Vector3.up * .28f,
                 Quaternion.LookRotation(dog.transform.forward + Vector3.up * .19f));
