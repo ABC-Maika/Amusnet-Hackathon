@@ -46,6 +46,8 @@ public sealed class ButterflyController : MonoBehaviour
         upwardLaunchSpeed = Mathf.Max(upwardLaunchSpeed, metersPerSecond);
     }
 
+    internal bool InGoatCinematic { get; set; }
+
     public bool IsBoosting { get; private set; }
 
     /// <summary>Seconds left on a speed boost from the world (e.g. a boost flower); 0 when none.</summary>
@@ -94,6 +96,8 @@ public sealed class ButterflyController : MonoBehaviour
 
     private void Update()
     {
+        if (InGoatCinematic) return;
+
         // W speeds up, S brakes (never reverses), A/D turn, the mouse pitches the flight up/down, Shift boosts.
         Vector2 steer = Vector2.zero;
         float vertical = 0f;

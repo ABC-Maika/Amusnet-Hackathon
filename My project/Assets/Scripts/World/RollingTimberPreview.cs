@@ -8,6 +8,8 @@ namespace Amusnet.World
         [SerializeField] private Transform backUpPoint;
         [SerializeField] private BoxCollider impactZone;
         [SerializeField] private Rigidbody[] logs;
+        [SerializeField] private Transform houseSupportTarget;
+        [SerializeField, Min(0f)] private float houseLaunchSpeed = 4f;
 
         public Transform BackUpPoint => backUpPoint;
         public bool Released { get; private set; }
@@ -22,7 +24,14 @@ namespace Amusnet.World
             foreach (Rigidbody log in logs)
             {
                 log.isKinematic = false;
-                log.AddForce(-transform.right * 1.3f, ForceMode.VelocityChange);
+                Vector3 launch = -transform.right * 1.3f;
+                if (houseSupportTarget)
+                {
+                    Vector3 direction = houseSupportTarget.position - log.worldCenterOfMass;
+                    direction.y = 0f;
+                    launch = direction.normalized * houseLaunchSpeed;
+                }
+                log.AddForce(launch, ForceMode.VelocityChange);
             }
             return true;
         }
