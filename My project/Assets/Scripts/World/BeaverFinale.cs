@@ -511,14 +511,10 @@ namespace Amusnet.World
 
         void CheckSighting()
         {
+            // Starts by itself once the border has opened: the player no longer has to fly over to the beavers.
             var cam = Camera.main;
             var player = FindAnyObjectByType<ButterflyController>();
             if (!cam || !player) return;
-            var c = BeaverCentre;
-            bool near = (player.transform.position - c).sqrMagnitude < revealDistance * revealDistance;
-            var vp = cam.WorldToViewportPoint(c);
-            bool seen = vp.z > 0f && vp.x > .05f && vp.x < .95f && vp.y > .05f && vp.y < .95f;
-            if (!near || !seen) return;
             if (Butterfly.Death.DeathManager.Instance != null && Butterfly.Death.DeathManager.Instance.IsDying) return;
             if (player.InGoatCinematic) return; // the goat cinematic would hand the camera back to Cinemachine mid-cutscene
             // The cutscene is a GameFlow activity: no pause, deaths, meteorite or other scenario while it plays.

@@ -105,6 +105,7 @@ public class MeteorStrike : MonoBehaviour
         float dayLength = weather ? weather.dayLength : fallbackDayLength;
         float progress = weather ? weather.DayProgress : runTime / fallbackDayLength;
         int day = Mathf.FloorToInt(progress);
+        if (rolledDay < 0) rolledDay = day; // the day the run starts on is not a new day: no roll until the next one
         if (day != rolledDay)
         {
             rolledDay = day;
