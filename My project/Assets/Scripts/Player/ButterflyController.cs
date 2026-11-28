@@ -39,6 +39,8 @@ public sealed class ButterflyController : MonoBehaviour
     private float spotBoost = 1f;
     private float spotBoostUntil;
 
+    internal bool InGoatCinematic { get; set; }
+
     public bool IsBoosting { get; private set; }
 
     /// <summary>Seconds left on a speed boost from the world (e.g. a boost flower); 0 when none.</summary>
@@ -87,6 +89,8 @@ public sealed class ButterflyController : MonoBehaviour
 
     private void Update()
     {
+        if (InGoatCinematic) return;
+
         // W speeds up, S brakes (never reverses), A/D turn, the mouse pitches the flight up/down, Shift boosts.
         Vector2 steer = Vector2.zero;
         float vertical = 0f;

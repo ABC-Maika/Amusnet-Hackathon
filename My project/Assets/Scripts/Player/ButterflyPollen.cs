@@ -5,6 +5,7 @@ using UnityEngine.InputSystem;
 public sealed class ButterflyPollen : MonoBehaviour
 {
     private ParticleSystem trail;
+    private ButterflyController player;
     public bool IsEmitting { get; private set; }
 
     /// <summary>The player's pollen that is live right now. Map content saved with the map's own preview
@@ -19,6 +20,7 @@ public sealed class ButterflyPollen : MonoBehaviour
     private void Awake()
     {
         trail = GetComponent<ParticleSystem>();
+        player = GetComponentInParent<ButterflyController>();
         var main = trail.main;
         main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
         var emission = trail.emission;
@@ -27,7 +29,7 @@ public sealed class ButterflyPollen : MonoBehaviour
 
     private void Update()
     {
-        SetEmitting(Keyboard.current?.spaceKey.isPressed == true);
+        SetEmitting((!player || !player.InGoatCinematic) && Keyboard.current?.spaceKey.isPressed == true);
     }
 
     private void OnDisable()

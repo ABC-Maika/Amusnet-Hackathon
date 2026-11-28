@@ -134,6 +134,142 @@ namespace Amusnet.Mess
         }
 
         // Physics chunks inside `b` thrown away from `origin`. They fade out after `life` seconds.
+        internal static void HouseBreak(Renderer[] renderers, Bounds bounds, Vector3 origin, Vector3 direction,
+            UnityEngine.SceneManagement.Scene scene)
+        {
+            var pieceColliders = new List<Collider>();
+            Material rubble = null;
+            foreach (Renderer renderer in renderers)
+            {
+                if (!renderer || !renderer.enabled)
+                    continue;
+                if (!rubble) rubble = renderer.sharedMaterial;
+                if (renderer.TryGetComponent(out MeshFilter filter) && filter.sharedMesh && filter.sharedMesh.isReadable)
+                    BreakMesh(renderer, filter.sharedMesh, direction, scene, pieceColliders);
+            }
+
+            Debris(bounds, rubble, 14, origin, 14f, 8f);
+
+            Vector3 baseCenter = new(bounds.center.x, bounds.min.y + 0.4f, bounds.center.z);
+            var dust = Make(null, baseCenter, "House collapse dust");
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(dust.gameObject, scene);
+            var main = dust.main;
+            main.duration = 0.25f;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 1.25f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 3f);
+            main.startSize = new ParticleSystem.MinMaxCurve(1.1f, Mathf.Max(1.5f, bounds.size.x * 0.35f));
+            main.startColor = new Color(0.64f, 0.51f, 0.36f, 0.62f);
+            var emission = dust.emission;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 32) });
+            var shape = dust.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(bounds.size.x * 0.9f, 0.4f, bounds.size.z * 0.9f);
+            var color = dust.colorOverLifetime;
+            color.enabled = true;
+            color.color = Fade(Color.white, new Color(1f, 1f, 1f, 0f));
+            dust.Play();
+            Object.Destroy(dust.gameObject, 2f);
+        }
+
+        private static void BreakMesh(Renderer source, Mesh original, Vector3 direction,
+            UnityEngine.SceneManagement.Scene scene, List<Collider> pieceColliders)
+        {
+            const int sectionCount = 6;
+            var sections = new List<int>[sectionCount, original.subMeshCount];
+            Vector3[] vertices = original.vertices;
+            Bounds bounds = original.bounds;
+            float roofHeight = Mathf.Lerp(bounds.min.y, bounds.max.y, 0.63f);
+            for (int submesh = 0; submesh < original.subMeshCount; submesh++)
+            {
+                if (original.GetTopology(submesh) != MeshTopology.Triangles)
+                    continue;
+                int[] triangles = original.GetTriangles(submesh);
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    Vector3 center = (vertices[triangles[i]] + vertices[triangles[i + 1]] + vertices[triangles[i + 2]]) / 3f;
+                    int side = center.x < bounds.center.x ? 0 : 1;
+                    int section = center.y > roofHeight ? side : 2 + side + (center.z < bounds.center.z ? 0 : 2);
+                    var indices = sections[section, submesh] ??= new List<int>();
+                    indices.Add(triangles[i]);
+                    indices.Add(triangles[i + 1]);
+                    indices.Add(triangles[i + 2]);
+                }
+            }
+
+            for (int section = 0; section < sectionCount; section++)
+            {
+                Bounds pieceBounds = default;
+                bool hasTriangles = false;
+                for (int submesh = 0; submesh < original.subMeshCount; submesh++)
+                {
+                    var indices = sections[section, submesh];
+                    if (indices == null)
+                        continue;
+                    foreach (int index in indices)
+                    {
+                        if (!hasTriangles)
+                        {
+                            pieceBounds = new Bounds(vertices[index], Vector3.zero);
+                            hasTriangles = true;
+                        }
+                        else
+                            pieceBounds.Encapsulate(vertices[index]);
+                    }
+                }
+                if (!hasTriangles)
+                    continue;
+
+                Vector3 pivot = pieceBounds.center;
+                var centered = new Vector3[vertices.Length];
+                for (int i = 0; i < vertices.Length; i++)
+                    centered[i] = vertices[i] - pivot;
+
+                var mesh = new Mesh
+                {
+                    name = "Fractured house section",
+                    indexFormat = original.indexFormat,
+                    vertices = centered,
+                    normals = original.normals,
+                    tangents = original.tangents,
+                    colors32 = original.colors32,
+                    uv = original.uv,
+                    subMeshCount = original.subMeshCount
+                };
+                for (int submesh = 0; submesh < original.subMeshCount; submesh++)
+                    if (sections[section, submesh] != null)
+                        mesh.SetTriangles(sections[section, submesh], submesh, false);
+                mesh.bounds = new Bounds(Vector3.zero, pieceBounds.size);
+
+                bool roof = section < 2;
+                var piece = new GameObject(roof ? "Broken roof section" : "Broken wall section");
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(piece, scene);
+                Transform sourceTransform = source.transform;
+                piece.transform.SetPositionAndRotation(sourceTransform.TransformPoint(pivot), sourceTransform.rotation);
+                piece.transform.localScale = sourceTransform.lossyScale;
+                piece.AddComponent<MeshFilter>().sharedMesh = mesh;
+                piece.AddComponent<MeshRenderer>().sharedMaterials = source.sharedMaterials;
+                var collider = piece.AddComponent<BoxCollider>();
+                collider.size = Vector3.Max(pieceBounds.size * 0.8f, Vector3.one * 0.2f);
+                foreach (Collider other in pieceColliders)
+                    Physics.IgnoreCollision(collider, other);
+                pieceColliders.Add(collider);
+
+                var body = piece.AddComponent<Rigidbody>();
+                body.mass = roof ? 2f : 4f;
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                Vector3 outward = sourceTransform.TransformDirection(pivot - bounds.center);
+                outward.y = 0f;
+                body.AddForce(direction * (roof ? 3.7f : 2.7f) + outward.normalized * 2f +
+                    Vector3.up * (roof ? 3.4f : 1.8f), ForceMode.VelocityChange);
+                body.AddTorque(Vector3.Cross(Vector3.up, direction) * (roof ? 3f : 1.8f) +
+                    Vector3.up * (section % 2 == 0 ? 1.25f : -1.25f), ForceMode.VelocityChange);
+                Object.Destroy(piece, 12f);
+                Object.Destroy(mesh, 12f);
+            }
+        }
+
         public static void Debris(Bounds b, Material material, int count, Vector3 origin, float power, float life)
         {
             for (int i = 0; i < count; i++)

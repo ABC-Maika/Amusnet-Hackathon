@@ -74,7 +74,7 @@ public sealed class ButterflyCamera : CinemachineExtension
 
     private void Update()
     {
-        if (!Application.isPlaying || !Application.isFocused || !inputEnabled)
+        if (!Application.isPlaying || !Application.isFocused || !inputEnabled || (player && player.InGoatCinematic))
             return;
 
         // The pause menu owns the cursor while open (clicks there must not recapture it).
