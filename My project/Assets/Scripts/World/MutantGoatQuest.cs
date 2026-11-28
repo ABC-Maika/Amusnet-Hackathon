@@ -31,6 +31,7 @@ namespace Amusnet.World
         [SerializeField] private Transform[] hooves;
         [SerializeField] private Transform[] patrolPoints;
         [SerializeField] private Collider ground;
+        [SerializeField, Tooltip("Solid scenery the walking mutant goat must not pass through (e.g. the fountain stone).")] private Collider[] solidObstacles;
         [SerializeField] private ParticleSystem applicationBurst;
         [SerializeField, Min(0.1f)] private float pickupRadius = 1.35f;
         [SerializeField, Min(0.1f)] private float applicationRadius = 1.6f;
@@ -389,6 +390,15 @@ namespace Amusnet.World
         internal bool TryMoveToHouseContact(Vector3 position, Quaternion rotation)
         {
             var previousPose = new Pose(goat.position, goat.rotation);
+            // Solid scenery (the fountain) is not a house: slide along it instead of walking through it.
+            if (HitsSolidObstacle(position, rotation))
+            {
+                Vector3 from = previousPose.position;
+                Vector3 alongX = new(position.x, position.y, from.z), alongZ = new(from.x, position.y, position.z);
+                if (!HitsSolidObstacle(alongX, rotation)) position = alongX;
+                else if (!HitsSolidObstacle(alongZ, rotation)) position = alongZ;
+                else return false;
+            }
             goat.SetPositionAndRotation(position, rotation);
             FollowGround();
             int count = GetGoatContactBounds(WalkingClearance);
@@ -588,6 +598,33 @@ namespace Amusnet.World
         }
 
         private void CrushTouchedScenery() => CrushScenery(goatContact, GetGoatContactBounds(0f));
+
+        // True when the goat, placed at `position`, would overlap one of the solid obstacles on the ground plane.
+        private bool HitsSolidObstacle(Vector3 position, Quaternion rotation)
+        {
+            if (solidObstacles == null || solidObstacles.Length == 0)
+                return false;
+
+            var previousPose = new Pose(goat.position, goat.rotation);
+            goat.SetPositionAndRotation(position, rotation);
+            int count = GetGoatContactBounds(WalkingClearance);
+            goat.SetPositionAndRotation(previousPose.position, previousPose.rotation);
+            foreach (Collider obstacle in solidObstacles)
+            {
+                if (!obstacle || !obstacle.enabled)
+                    continue;
+                Bounds solid = obstacle.bounds;
+                for (int i = 0; i < count; i++)
+                {
+                    Bounds part = goatContact[i];
+                    if (part.max.x > solid.min.x && part.min.x < solid.max.x &&
+                        part.max.z > solid.min.z && part.min.z < solid.max.z &&
+                        part.max.y > solid.min.y && part.min.y < solid.max.y)
+                        return true;
+                }
+            }
+            return false;
+        }
 
         private int GetGoatContactBounds(float clearance)
         {
