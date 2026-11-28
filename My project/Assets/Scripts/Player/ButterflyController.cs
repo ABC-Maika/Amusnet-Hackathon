@@ -202,7 +202,9 @@ public sealed class ButterflyController : MonoBehaviour
         if (landed) speed = 0f;
         velocity = landed ? Vector3.zero : motor.velocity - Vector3.up * (movement.y - velocity.y);
         if ((contacts & CollisionFlags.Above) != 0) velocity.y = Mathf.Min(0f, velocity.y);
+        bool wasBoosting = IsBoosting;
         IsBoosting = boost && !landed && speed > settings.flightSpeed * 0.95f;
+        if (IsBoosting && !wasBoosting) Amusnet.Audio.AudioManager.PlayFlat(Amusnet.Audio.SoundCue.Boost, .3f);
 
         AnimateBody(speed, hovering, deltaTime, yawRate, false);
         UpdateWingAnimation(landed, false, deltaTime);

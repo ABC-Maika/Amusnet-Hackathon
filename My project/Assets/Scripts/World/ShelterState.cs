@@ -14,8 +14,15 @@ namespace Amusnet.World
                 return contacts.Count != 0;
             }
         }
-        public void Enter(HidingSpot spot, Collider body) => contacts.Add((spot, body));
-        public void Leave(HidingSpot spot, Collider body) => contacts.Remove((spot, body));
+        public void Enter(HidingSpot spot, Collider body)
+        {
+            if (contacts.Add((spot, body)) && contacts.Count == 1) Amusnet.Audio.AudioManager.PlayFlat(Amusnet.Audio.SoundCue.Hide, .32f);
+        }
+
+        public void Leave(HidingSpot spot, Collider body)
+        {
+            if (contacts.Remove((spot, body)) && contacts.Count == 0) Amusnet.Audio.AudioManager.PlayFlat(Amusnet.Audio.SoundCue.Hide, .22f, 1.25f);
+        }
         void OnDisable() => contacts.Clear();
     }
 }

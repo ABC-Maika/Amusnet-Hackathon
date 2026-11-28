@@ -157,6 +157,8 @@ public class MeteorStrike : MonoBehaviour
         captionAlpha = 0f;
 
         // 2. Sky shot: the camera rides beside the meteorite as it dives towards the village below.
+        // The roar is timed to land with the impact (skyShot + impactShot is about its length).
+        AudioManager.PlayFlat(SoundCue.Meteor, .7f);
         float skyEnd = 0.7f;
         for (float t = 0f; t < skyShot; t += Time.deltaTime)
         {

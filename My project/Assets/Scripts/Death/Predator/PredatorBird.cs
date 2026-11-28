@@ -147,6 +147,7 @@ namespace Butterfly.Death
         IEnumerator StrikeRoutine(GameObject victim, System.Action onEaten)
         {
             IsStriking = true;
+            Amusnet.Audio.AudioManager.Play(Amusnet.Audio.SoundCue.Screech, transform.position, .65f, 1f, 90f);
 
             // In the orchard, keep steering available during the dive so the player can thread the ladder.
             var frozen = new List<Behaviour>();

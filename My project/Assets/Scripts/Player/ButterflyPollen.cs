@@ -15,6 +15,8 @@ public sealed class ButterflyPollen : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => Active = null;
 
+    private Amusnet.Audio.AudioManager.Loop sparkle;
+
     private void OnEnable() => Active = this;
 
     private void Awake()
@@ -45,6 +47,8 @@ public sealed class ButterflyPollen : MonoBehaviour
             return;
 
         IsEmitting = held;
+        if (held && sparkle == null) sparkle = Amusnet.Audio.AudioManager.StartLoop(Amusnet.Audio.SoundCue.Pollen, transform, 0f);
+        if (sparkle != null) sparkle.Gain = held ? .16f : 0f;
         var emission = trail.emission;
         emission.enabled = held;
         if (held)

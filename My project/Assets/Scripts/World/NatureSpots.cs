@@ -159,6 +159,7 @@ public sealed class NatureSpots : MonoBehaviour
         var butterfly = other.GetComponentInParent<ButterflyController>();
         if (butterfly == null) return;
         butterfly.ApplySpeedBoost(boostFactor, boostSeconds);
+        Amusnet.Audio.AudioManager.PlayFlat(Amusnet.Audio.SoundCue.Sparkle, .4f);
         spot.readyAt = Time.time + rechargeSeconds;
         if (spot.marker != null) spot.marker.Emit(40);
         nextMarkerPass = 0f; // hide its marker while it recharges

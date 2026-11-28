@@ -135,6 +135,7 @@ namespace Butterfly.UI
             {
                 r.done = true;
                 r.doneAt = Time.unscaledTime;
+                Amusnet.Audio.AudioManager.PlayFlat(Amusnet.Audio.SoundCue.TaskDone, .45f);
                 r.flash = 1f;
             }
             Refresh(r);

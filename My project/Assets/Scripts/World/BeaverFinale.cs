@@ -1066,6 +1066,7 @@ namespace Amusnet.World
             if (!clip) return null;
             var go = new GameObject("Sfx " + clip.name);
             var a = go.AddComponent<AudioSource>();
+            a.outputAudioMixerGroup = Amusnet.Audio.AudioManager.SfxGroup;
             a.clip = clip; a.loop = loop; a.spatialBlend = 0f; a.volume = GameSettings.SfxVolume * .8f; a.Play();
             if (!loop) Destroy(go, clip.length + .5f);
             return a;
