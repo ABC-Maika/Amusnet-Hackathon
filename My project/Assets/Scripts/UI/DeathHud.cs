@@ -244,12 +244,28 @@ namespace Butterfly.UI
         }
 
         // ---------- update ----------
+        bool villageLayoutApplied;
+
+        void ApplyVillageLayout()
+        {
+            if (villageLayoutApplied || MapLoader.ReadyMap.name != "Village" || !gameplayGroup)
+                return;
+
+            villageLayoutApplied = true;
+            Transform legacyCard = gameplayGroup.transform.Find("LegacyCard");
+            if (legacyCard)
+                legacyCard.gameObject.SetActive(false);
+            if (gameplayGroup.transform.Find("TasksCard") is RectTransform tasks)
+                tasks.anchoredPosition = new Vector2(tasks.anchoredPosition.x, -24f);
+        }
+
         void Update()
         {
             // HUD timers stop while the game is paused
             float dt = PauseMenu.IsPaused ? 0f : Time.unscaledDeltaTime;
             float uiDt = Time.unscaledDeltaTime;
 
+            ApplyVillageLayout();
             UpdateAnger(dt);
             UpdatePredator(dt);
             UpdateLegacy();
@@ -267,6 +283,14 @@ namespace Butterfly.UI
 
         void UpdateAnger(float dt)
         {
+            if (MapLoader.ReadyMap.name == "Village" && angerPercent &&
+                angerPercent.transform.parent is Transform card && card.name == "AngerCard")
+            {
+                if (card.gameObject.activeSelf)
+                    card.gameObject.SetActive(false);
+                return;
+            }
+
             var a = AngerLevels.Instance;
             if (a == null) return;
 

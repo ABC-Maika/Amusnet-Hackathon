@@ -69,8 +69,11 @@ namespace Amusnet.NPC
             goatFlee = new GoatFleeNavigation();
             roamPath = new NavMeshPath();
             if (!mess) mess = FindAnyObjectByType<MessManager>(); // spawned villagers live in a different scene from the scorekeeper
-            shelter = mess.GetComponent<ShelterState>();
-            gust = mess.GetComponent<WingGust>();
+            if (mess)
+            {
+                shelter = mess.GetComponent<ShelterState>();
+                gust = mess.GetComponent<WingGust>();
+            }
             view = Camera.main;
             modelPosition = animator.transform.localPosition;
             modelRotation = animator.transform.localRotation;
@@ -94,7 +97,7 @@ namespace Amusnet.NPC
 
         private void OnEnable()
         {
-            mess.MessCreated += Notice;
+            if (mess) mess.MessCreated += Notice;
             AngerLevels.TierChanged += OnTierChanged;
             // Switched back on (after the boat lull, say): the agent lost its path, so pick the routine up again.
             if (agent && agent.isOnNavMesh && CurrentActivity is Activity.Walking or Activity.Investigating or Activity.Chasing)
@@ -103,7 +106,7 @@ namespace Amusnet.NPC
 
         private void OnDisable()
         {
-            mess.MessCreated -= Notice;
+            if (mess) mess.MessCreated -= Notice;
             AngerLevels.TierChanged -= OnTierChanged;
         }
 

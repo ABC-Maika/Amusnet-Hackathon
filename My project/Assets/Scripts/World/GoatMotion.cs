@@ -4,7 +4,7 @@ namespace Amusnet.World
 {
     internal sealed class GoatMotion
     {
-        internal enum Pose { Relaxed, Braced, Tugging, Carrying, Escaping, HouseImpact }
+        internal enum Pose { Relaxed, Braced, Tugging, Carrying, Escaping, HouseImpact, Chewing }
 
         private readonly struct Joint
         {
@@ -142,6 +142,7 @@ namespace Amusnet.World
                     Pose.HouseImpact => poseTime < 0.29f
                         ? Mathf.Lerp(-4f, -27f, poseTime / 0.29f)
                         : Mathf.Lerp(-27f, 33f, Mathf.Clamp01((poseTime - 0.29f) / 0.13f)) * hit,
+                    Pose.Chewing => -9f + Mathf.Sin(poseTime * 29f) * 9f,
                     Pose.Tugging => -12f + Mathf.Cos(poseTime * 20f) * 10f,
                     Pose.Carrying => -12f + footfall * movement * 2f,
                     Pose.Braced => -2f - movement * 2f,

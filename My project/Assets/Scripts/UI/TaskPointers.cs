@@ -23,6 +23,7 @@ namespace Butterfly.UI
             public Image ring;
             public float dist;
             public Vector3 at;
+            public bool overhead;
         }
 
         [SerializeField, Min(1f)] float range = 40f;
@@ -33,7 +34,7 @@ namespace Butterfly.UI
         static readonly List<Entry> Extra = new();
         readonly List<Entry> entries = new();
         readonly List<Entry> visible = new();
-        Transform player;
+        ButterflyController player;
         Camera cam;
         RectTransform root;
         Sprite chevron, disc, ringSprite;
@@ -47,8 +48,7 @@ namespace Butterfly.UI
 
         void Start()
         {
-            var c = FindAnyObjectByType<ButterflyController>();
-            if (c) player = c.transform;
+            player = FindAnyObjectByType<ButterflyController>();
             chevron = MakeChevron();
             disc = MakeDisc(false);
             ringSprite = MakeDisc(true);
@@ -92,12 +92,17 @@ namespace Butterfly.UI
             foreach (var f in FindObjectsByType<FountainRescue>(FindObjectsSortMode.None))
             {
                 var fr = f;
-                Track(() => fr && fr.CanInteract ? fr.FountainPosition : null, new Color(.5f, 1f, .85f));
+                Track(() => fr && fr.CanInteract ? fr.GirlPointerPosition : null, new Color(.5f, 1f, .85f), overhead: true);
+            }
+            foreach (var laundry in FindObjectsByType<GoatLaundryPreview>())
+            {
+                var goat = laundry;
+                Track(() => goat ? goat.GoatPointerPosition : null, new Color(.84f, .53f, 1f), overhead: true);
             }
             foreach (var e in Extra) Track(e.where, e.color);
         }
 
-        void Track(Func<Vector3?> where, Color color)
+        void Track(Func<Vector3?> where, Color color, bool overhead = false)
         {
             // Fortnite-style badge: dark disc, thin tinted rim, chevron on top.
             var go = new GameObject("Pointer", typeof(RectTransform), typeof(Image));
@@ -110,7 +115,7 @@ namespace Butterfly.UI
             ((RectTransform)go.transform).sizeDelta = Vector2.one * iconSize * 1.7f;
             var rim = Layer(go.transform, "Rim", ringSprite, iconSize * 1.7f);
             var arrow = Layer(go.transform, "Chevron", chevron, iconSize);
-            entries.Add(new Entry { where = where, color = color, icon = bg, ring = rim, chevron = arrow });
+            entries.Add(new Entry { where = where, color = color, overhead = overhead, icon = bg, ring = rim, chevron = arrow });
         }
 
         static Image Layer(Transform parent, string name, Sprite sprite, float size)
@@ -129,7 +134,8 @@ namespace Butterfly.UI
             if (!root) return;
             if (Time.unscaledTime >= rescanAt) Rescan();
             if (!cam || !cam.isActiveAndEnabled) cam = Camera.main;
-            bool live = player && cam && (!GameFlow.Instance || GameFlow.Instance.IsRunning);
+            if (!player || !player.gameObject.activeInHierarchy) player = FindAnyObjectByType<ButterflyController>();
+            bool live = player && cam && !player.InGoatCinematic && (!GameFlow.Instance || GameFlow.Instance.IsRunning);
 
             visible.Clear();
             foreach (var e in entries)
@@ -139,26 +145,38 @@ namespace Butterfly.UI
                 var p = e.where();
                 if (p == null) continue;
                 e.at = p.Value;
-                e.dist = (e.at - player.position).magnitude;
+                e.dist = (e.at - player.transform.position).magnitude;
                 if (e.dist <= range) visible.Add(e);
             }
+            if (visible.Count == 0)
+                return;
             visible.Sort((a, b) => a.dist.CompareTo(b.dist));
 
             float radius = ringRadius * Screen.height / root.lossyScale.y;
             var fwd = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
             var right = Vector3.ProjectOnPlane(cam.transform.right, Vector3.up).normalized;
-            for (int i = 0; i < visible.Count && i < maxShown; i++)
+            int directionalCount = 0;
+            foreach (var e in visible)
             {
-                var e = visible[i];
-                var off = e.at - player.position;
-                float x = Vector3.Dot(off, right), z = Vector3.Dot(off, fwd);
-                if (x * x + z * z < 0.0001f) continue;
-                float ang = Mathf.Atan2(x, z);              // 0 = straight ahead, clockwise
                 float near = 1f - Mathf.Clamp01(e.dist / range);
                 var rt = (RectTransform)e.icon.transform;
                 rt.anchorMin = rt.anchorMax = new Vector2(.5f, .5f);
-                rt.anchoredPosition = new Vector2(Mathf.Sin(ang), Mathf.Cos(ang)) * radius;
-                rt.localRotation = Quaternion.Euler(0f, 0f, -ang * Mathf.Rad2Deg);
+                if (e.overhead && TryGetOverheadPosition(e.at, out Vector2 position))
+                {
+                    rt.anchoredPosition = position;
+                    rt.localRotation = Quaternion.Euler(0f, 0f, 180f);
+                }
+                else
+                {
+                    if (directionalCount >= maxShown) continue;
+                    var off = e.at - player.transform.position;
+                    float x = Vector3.Dot(off, right), z = Vector3.Dot(off, fwd);
+                    if (x * x + z * z < 0.0001f) continue;
+                    float ang = Mathf.Atan2(x, z);
+                    rt.anchoredPosition = new Vector2(Mathf.Sin(ang), Mathf.Cos(ang)) * radius;
+                    rt.localRotation = Quaternion.Euler(0f, 0f, -ang * Mathf.Rad2Deg);
+                    directionalCount++;
+                }
                 rt.localScale = Vector3.one * Mathf.Lerp(.7f, 1.25f, near);
                 var col = e.color; col.a = Mathf.Lerp(.5f, 1f, near);
                 e.chevron.color = col;
@@ -166,6 +184,20 @@ namespace Butterfly.UI
                 e.icon.color = new Color(.05f, .07f, .1f, Mathf.Lerp(.55f, .85f, near));
                 e.icon.gameObject.SetActive(true);
             }
+        }
+
+        bool TryGetOverheadPosition(Vector3 world, out Vector2 position)
+        {
+            position = default;
+            Vector3 screen = cam.WorldToScreenPoint(world);
+            if (screen.z <= 0f || screen.x < 16f || screen.x > Screen.width - 16f ||
+                screen.y < 16f || screen.y > Screen.height - 16f)
+                return false;
+
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, null, out position))
+                return false;
+            position -= root.rect.center;
+            return true;
         }
 
         // A small upward-pointing chevron with soft edges, drawn once.
