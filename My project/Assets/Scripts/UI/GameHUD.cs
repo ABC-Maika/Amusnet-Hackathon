@@ -18,6 +18,8 @@ public class GameHUD : MonoBehaviour
 
     public static GameHUD Instance { get; private set; }
 
+    [SerializeField] GameObject canvasPauseMenu;
+    [SerializeField] UnityEngine.UI.Button resumeSelection;
     GameFlow flow;
     SettingsPanel settings;
     VisualElement hud, pauseScreen, settingsScreen, winScreen, loseScreen, fade, messFill;
@@ -211,7 +213,10 @@ public class GameHUD : MonoBehaviour
         hud.EnableInClassList("hud--off", flow.Current == GameFlow.State.Menu || flow.WinPending || flow.ActivityActive);
         if (toastUntil > 0f && Time.unscaledTime > toastUntil) { toastUntil = 0f; toast.AddToClassList("hud-toast--off"); }
 
-        if (leaving || flow.ActivityActive || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
+        bool toggle = Keyboard.current?.escapeKey.wasPressedThisFrame == true ||
+                      Gamepad.current?.startButton.wasPressedThisFrame == true;
+        bool back = flow.Current == GameFlow.State.Paused && Gamepad.current?.buttonEast.wasPressedThisFrame == true;
+        if (leaving || flow.ActivityActive || !(toggle || back)) return;
         if (settingsScreen.ClassListContains("is-shown")) settings.Back();
         else if (flow.Current is GameFlow.State.Playing or GameFlow.State.Paused) flow.TogglePause();
     }
@@ -219,12 +224,38 @@ public class GameHUD : MonoBehaviour
     void OnState(GameFlow.State state)
     {
         hud.EnableInClassList("hud--dimmed", state is not (GameFlow.State.Playing or GameFlow.State.Menu));
-        UIAnim.SetShown(pauseScreen, state == GameFlow.State.Paused);
+        ShowPause(state == GameFlow.State.Paused);
         UIAnim.SetShown(settingsScreen, false);
         UIAnim.SetShown(winScreen, state == GameFlow.State.Won);
         UIAnim.SetShown(loseScreen, state == GameFlow.State.Lost);
         WastedEffect.Set(state == GameFlow.State.Lost);
     }
+
+    void ShowPause(bool shown)
+    {
+        if (!canvasPauseMenu)
+        {
+            UIAnim.SetShown(pauseScreen, shown);
+            return;
+        }
+        canvasPauseMenu.SetActive(shown);
+        if (shown && resumeSelection) resumeSelection.Select();
+    }
+
+    public void ResumeFromPause()
+    {
+        AudioManager.Tap();
+        flow.TogglePause();
+    }
+
+    public void SettingsFromPause()
+    {
+        ShowPause(false);
+        OpenSettings(() => ShowPause(flow.Current == GameFlow.State.Paused));
+    }
+
+    public void RestartFromPause() { ShowPause(false); Leave(flow.Restart); }
+    public void ExitFromPause() { ShowPause(false); Leave(flow.QuitToMenu); }
 
     void LateUpdate()
     {

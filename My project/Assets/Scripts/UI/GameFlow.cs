@@ -16,6 +16,18 @@ public class GameFlow : MonoBehaviour
     public State Current { get; private set; }
     public event Action<State> StateChanged;
     MonoBehaviour activityOwner;
+    float prePauseTime, prePauseFixedDelta;
+    bool prePauseAudio, prePauseCursorVisible;
+    CursorLockMode prePauseCursorLock;
+
+    void RestorePauseState()
+    {
+        Time.timeScale = prePauseTime;
+        Time.fixedDeltaTime = prePauseFixedDelta;
+        AudioListener.pause = prePauseAudio;
+        Cursor.lockState = prePauseCursorLock;
+        Cursor.visible = prePauseCursorVisible;
+    }
 
     public const string MenuScene = "MainMenu", GameScene = "Village";
 
@@ -48,6 +60,7 @@ public class GameFlow : MonoBehaviour
 
     void OnDestroy()
     {
+        if (Current == State.Paused) RestorePauseState();
         if (Instance == this) Instance = null;
         Time.timeScale = 1f;
     }
@@ -131,8 +144,21 @@ public class GameFlow : MonoBehaviour
 
     void SetState(State next)
     {
+        if (next == State.Paused)
+        {
+            prePauseTime = Time.timeScale;
+            prePauseFixedDelta = Time.fixedDeltaTime;
+            prePauseAudio = AudioListener.pause;
+            prePauseCursorLock = Cursor.lockState;
+            prePauseCursorVisible = Cursor.visible;
+            Time.timeScale = 0f;
+            AudioListener.pause = true;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+        else if (Current == State.Paused) RestorePauseState();
+        else Time.timeScale = next is State.Playing or State.Menu ? 1f : 0f;
         Current = next;
-        Time.timeScale = next is State.Playing or State.Menu ? 1f : 0f;
         StateChanged?.Invoke(next);
     }
 }
