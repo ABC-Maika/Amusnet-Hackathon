@@ -38,6 +38,24 @@ namespace Amusnet.ChickenEscape
             navigation = new NavMeshQueryFilter { agentTypeID = agentType, areaMask = NavMesh.AllAreas };
         }
 
+        internal void JoinVillageFlock(Transform parent, Vector3 position, Quaternion facing)
+        {
+            StopAllCoroutines();
+            GetComponent<CharacterController>().enabled = false;
+            transform.SetParent(parent, true);
+            transform.SetPositionAndRotation(position, facing);
+            gameObject.SetActive(true);
+            animator.updateMode = AnimatorUpdateMode.Normal;
+        }
+
+        internal void AnimateVillageRun(float speed, bool eating)
+        {
+            animator.SetFloat(Speed, Mathf.Min(2f, speed / 2.1f), .08f, Time.deltaTime);
+            float peck = eating ? Mathf.Max(0f, Mathf.Sin(Time.time * 13f + idlePhase)) * 34f : 0f;
+            model.localRotation = Quaternion.Slerp(model.localRotation, Quaternion.Euler(peck, 0f, 0f),
+                1f - Mathf.Exp(-15f * Time.deltaTime));
+        }
+
         public void Step(Vector3 target, EscapeHen[] flock, bool pathOpen, bool enterExit)
         {
             if (Saved || InHands) return;
