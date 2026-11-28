@@ -2,14 +2,16 @@ using System.Collections.Generic;
 using Amusnet.Mess;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.SceneManagement;
 
 namespace Amusnet.NPC
 {
-    // Extra villagers who stroll the whole village. They are spawned at run time because VillagerAI needs the scorekeeper
-    // (MessManager), which lives in the systems scene rather than in the map. Skipped when the map is played on its own.
+    // Extra villagers who stroll the village and use its active navigation mesh.
     public sealed class VillagerCrowd : MonoBehaviour
     {
         [SerializeField] private GameObject[] prefabs;
+        [SerializeField] private NavMeshData standaloneNavigation;
+        private NavMeshDataInstance standaloneNavMesh;
         [SerializeField, Min(0)] private int count = 8;
         [SerializeField, Tooltip("Keep this far from the player's start so nobody spawns on top of the butterfly.")]
         private float clearRadius = 14f;
@@ -19,12 +21,22 @@ namespace Amusnet.NPC
         {
             yield return null;
             yield return null;
-            Spawn();
+            bool standalone = standaloneNavigation && SceneManager.GetSceneAt(0) == gameObject.scene;
+            if (standalone)
+                standaloneNavMesh = NavMesh.AddNavMeshData(standaloneNavigation);
+
+            Spawn(standalone);
         }
 
-        private void Spawn()
+        private void OnDestroy()
         {
-            if (prefabs == null || prefabs.Length == 0 || !FindAnyObjectByType<MessManager>()) return;
+            if (standaloneNavMesh.valid)
+                standaloneNavMesh.Remove();
+        }
+
+        private void Spawn(bool standalone)
+        {
+            if (prefabs == null || prefabs.Length == 0 || (!standalone && !FindAnyObjectByType<MessManager>())) return;
             var spots = RoadSpots();
             var player = FindAnyObjectByType<ButterflyController>();
             // The NavMesh has cut-off islands: only start where the villager can reach the rest of the village.

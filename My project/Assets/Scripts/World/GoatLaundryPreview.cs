@@ -1,3 +1,4 @@
+using Butterfly.UI;
 using Amusnet.Audio;
 using UnityEngine;
 
@@ -15,7 +16,7 @@ namespace Amusnet.World
             [System.NonSerialized] public bool pulled;
         }
 
-        private enum Phase { Waiting, Approaching, ApproachingVillager, Tugging, Dropping, Returning, BackingUp, Dragging, RunningThroughGate, Finished, PatrolBump, MutantPatrol }
+        private enum Phase { Waiting, Approaching, ApproachingVillager, Tugging, Dropping, Returning, BackingUp, Dragging, RunningThroughGate, Finished, PatrolBump, MutantPatrol, EatingLaundry }
 
         [SerializeField] private ParticleSystem pollen;
         [SerializeField] private WindSystem wind;
@@ -29,6 +30,9 @@ namespace Amusnet.World
         [SerializeField] private RollingTimberPreview timber;
         [SerializeField] private Transform goatRear;
         [SerializeField, Min(1)] private int pollenNeeded = 4;
+        [SerializeField] private bool showPreviewHints = true;
+
+        internal bool ShowPreviewHints => showPreviewHints;
 
         private ParticleSystem.Particle[] particles;
         private Phase phase;
@@ -39,7 +43,13 @@ namespace Amusnet.World
         private Quaternion homeRotation;
         private Quaternion dropRotation;
         private float elapsed;
+        private const string LaundryTask = "goat.eat-laundry";
+        private const string LaundryTaskText = "Make the goat eat the laundry";
+        private const float EatingDuration = .9f;
+        private TaskPanel taskPanel;
+        private bool finishEscapeAfterEating;
         private GoatMotion motion;
+        private Renderer[] headRenderers;
         private float travel;
         private Vector3 sheetStartPosition;
         private Quaternion sheetStartRotation;
@@ -63,11 +73,29 @@ namespace Amusnet.World
         public bool LaundryChainCompleted { get; private set; }
         public bool IsMutated => phase == Phase.MutantPatrol;
 
+        internal Vector3? GoatPointerPosition
+        {
+            get
+            {
+                if (!head || !head.gameObject.activeInHierarchy)
+                    return null;
+
+                Vector3 point = head.position;
+                float top = point.y;
+                foreach (Renderer renderer in headRenderers)
+                    if (renderer && renderer.enabled && renderer.gameObject.activeInHierarchy)
+                        top = Mathf.Max(top, renderer.bounds.max.y);
+                point.y = top + Mathf.Max(.24f, head.lossyScale.y * .14f);
+                return point;
+            }
+        }
+
         internal bool BeginMutantPatrol(MutantGoatQuest quest, bool preview)
         {
             if (mutation || (!preview && (!LaundryChainCompleted || IsInSheetChase)))
                 return false;
 
+            if (preview && !LaundryEaten) TaskPanel.Remove(LaundryTask);
             mutation = quest;
             SetPhase(Phase.MutantPatrol);
             return true;
@@ -76,10 +104,11 @@ namespace Amusnet.World
         public bool ShirtPulled => shirt.pulled;
         public bool LineDown { get; private set; }
         public bool HasGrabbedSheet { get; private set; }
+        public bool LaundryEaten { get; private set; }
         public bool GoatEscaped { get; private set; }
         public Vector3 GoatPosition => goat.position;
         public bool IsInSheetChase => target == sheet && phase is Phase.Approaching or Phase.Tugging
-            or Phase.Dropping or Phase.BackingUp or Phase.Dragging or Phase.RunningThroughGate;
+            or Phase.Dropping or Phase.BackingUp or Phase.Dragging or Phase.EatingLaundry or Phase.RunningThroughGate;
 
         public bool TryCollectSheet(Transform basket)
         {
@@ -87,6 +116,7 @@ namespace Amusnet.World
                 return false;
 
             sheet.pulled = true;
+            TaskPanel.Remove(LaundryTask);
             MoveSheetTo(basket, Vector3.zero, Quaternion.Euler(88f, 0f, 0f), Vector3.one * 0.28f);
             if (target == sheet && (phase == Phase.Approaching || phase == Phase.Tugging))
             {
@@ -98,6 +128,7 @@ namespace Amusnet.World
         private void Awake()
         {
             motion = new GoatMotion(goat ? goat.Find("Body") : null, head, legs);
+            if (head) headRenderers = head.GetComponentsInChildren<Renderer>();
             if (!pollen) return; // resolved later from the player (UsePlayerPollen)
             home = goat.position;
             homeRotation = goat.rotation;
@@ -122,6 +153,13 @@ namespace Amusnet.World
 
         private void LateUpdate()
         {
+            if (TaskPanel.Instance && taskPanel != TaskPanel.Instance && phase != Phase.MutantPatrol &&
+                !LaundryEaten && (!sheet.pulled || HasGrabbedSheet))
+            {
+                taskPanel = TaskPanel.Instance;
+                TaskPanel.Set(LaundryTask, LaundryTaskText);
+            }
+
             travel = 0f;
             if (phase == Phase.MutantPatrol)
             {
@@ -222,6 +260,9 @@ namespace Amusnet.World
                     if (gate && gate.CanGoatApproach)
                         SetPhase(Phase.ApproachingVillager);
                     break;
+                case Phase.EatingLaundry:
+                    EatLaundry();
+                    break;
                 case Phase.Dragging:
                 case Phase.RunningThroughGate:
                     RunToExit();
@@ -233,12 +274,14 @@ namespace Amusnet.World
                 Phase.Tugging => GoatMotion.Pose.Tugging,
                 Phase.Dropping when target == sheet => GoatMotion.Pose.Carrying,
                 Phase.BackingUp or Phase.Dragging => GoatMotion.Pose.Carrying,
+                Phase.EatingLaundry => GoatMotion.Pose.Chewing,
                 Phase.ApproachingVillager or Phase.PatrolBump => GoatMotion.Pose.Braced,
                 Phase.RunningThroughGate => GoatMotion.Pose.Escaping,
                 _ => GoatMotion.Pose.Relaxed
             };
             motion.Tick(Time.deltaTime, travel, pose, elapsed);
-            BlendSheetPose();
+            if (phase != Phase.EatingLaundry)
+                BlendSheetPose();
         }
         private void Patrol()
         {
@@ -404,16 +447,27 @@ namespace Amusnet.World
                 return;
             }
 
-            DropCarriedSheet();
-            SetPhase(Phase.Finished);
+            BeginEatingLaundry(continueEscape: false);
         }
 
-        private void DropCarriedSheet()
+        private void BeginEatingLaundry(bool continueEscape)
         {
-            Vector3 position = transform.InverseTransformPoint(sheet.cloth.position);
-            position.y = 0.055f;
-            Quaternion flatOnGround = Quaternion.Euler(-90f, goat.eulerAngles.y, 0f);
-            MoveSheetTo(transform, position, Quaternion.Inverse(transform.rotation) * flatOnGround, Vector3.one);
+            finishEscapeAfterEating = continueEscape;
+            Vector3 bite = new(0f, -.12f, .34f);
+            MoveSheetTo(head, bite, Quaternion.Inverse(head.rotation) * sheet.cloth.rotation, Vector3.one * .03f);
+            SetPhase(Phase.EatingLaundry);
+        }
+
+        private void EatLaundry()
+        {
+            BlendSheetPose(EatingDuration);
+            if (elapsed < EatingDuration)
+                return;
+
+            sheet.cloth.gameObject.SetActive(false);
+            LaundryEaten = true;
+            TaskPanel.Complete(LaundryTask);
+            SetPhase(finishEscapeAfterEating ? Phase.RunningThroughGate : Phase.Finished);
         }
 
         private void MoveSheetTo(Transform parent, Vector3 position, Quaternion rotation, Vector3 scale)
@@ -429,12 +483,12 @@ namespace Amusnet.World
             sheetBlend = 0f;
         }
 
-        private void BlendSheetPose()
+        private void BlendSheetPose(float duration = .28f)
         {
             if (sheetBlend >= 1f)
                 return;
 
-            sheetBlend = Mathf.Clamp01(sheetBlend + Time.deltaTime / 0.28f);
+            sheetBlend = Mathf.Clamp01(sheetBlend + Time.deltaTime / duration);
             float amount = Mathf.SmoothStep(0f, 1f, sheetBlend);
             sheet.cloth.localPosition = Vector3.Lerp(sheetStartPosition, sheetEndPosition, amount);
             sheet.cloth.localRotation = Quaternion.Slerp(sheetStartRotation, sheetEndRotation, amount);
@@ -446,8 +500,8 @@ namespace Amusnet.World
             bool reachedExit = WalkTo(gate.EscapePoint.position);
             if (phase == Phase.Dragging && (reachedExit || gate.IsNearSheetDrop(goat.position)))
             {
-                DropCarriedSheet();
-                SetPhase(Phase.RunningThroughGate);
+                BeginEatingLaundry(continueEscape: true);
+                return;
             }
 
             if (reachedExit)
@@ -461,7 +515,7 @@ namespace Amusnet.World
         {
             if (next == Phase.Approaching)
                 AudioManager.Play(SoundCue.Goat, goat.position + Vector3.up, .48f, 1f, 27f);
-            else if (next is Phase.Tugging or Phase.Dropping)
+            else if (next is Phase.Tugging or Phase.Dropping or Phase.EatingLaundry)
                 AudioManager.Play(SoundCue.Cloth, goat.position, .38f);
             phase = next;
             if (next == Phase.Finished && LineDown && timber && timber.Released)
@@ -472,7 +526,9 @@ namespace Amusnet.World
         private void OnGUI()
         {
             // Preview-scene hints only: the real game (which has a GameFlow) shows none.
-            if (GameFlow.Instance != null) return;
+            if (!ShowPreviewHints) return;
+            var mutantGoat = MutantGoatQuest.GetActive(gameObject.scene);
+            if (GameFlow.Instance != null || (mutantGoat && mutantGoat.IsShowingCinematic)) return;
             string status = phase switch
             {
                 Phase.Approaching => "The goat spotted the pollen.",
@@ -480,7 +536,8 @@ namespace Amusnet.World
                 Phase.Dropping => "The laundry is coming down!",
                 Phase.BackingUp => "The goat got the sheet and is backing up!",
                 Phase.Dragging => "The goat is dragging the sheet toward the gate!",
-                Phase.RunningThroughGate => "The goat dropped the sheet and is running for the gate!",
+                Phase.EatingLaundry => "The goat is eating the laundry!",
+                Phase.RunningThroughGate => "The goat ate the sheet and is running for the gate!",
                 Phase.MutantPatrol => "The mutant goat is loose!",
                 Phase.Finished when GoatEscaped => "The goat escaped through the gate!",
                 Phase.Finished => "The goat pulled down the washing line.",

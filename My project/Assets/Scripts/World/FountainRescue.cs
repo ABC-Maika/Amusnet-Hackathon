@@ -66,7 +66,24 @@ namespace Amusnet.World
         private int drawnProgress = -1;
         private const int RingSize = 72;
         private const int RingSteps = 64;
-        public Vector3 FountainPosition => fountainCenter ? fountainCenter.position : transform.position;
+        private Renderer[] girlRenderers;
+
+        internal Vector3? GirlPointerPosition
+        {
+            get
+            {
+                if (!girl.actor || !girl.actor.gameObject.activeInHierarchy)
+                    return null;
+
+                Vector3 point = girl.actor.position;
+                float top = girl.actor.TransformPoint(Vector3.up * 1.25f).y;
+                foreach (Renderer renderer in girlRenderers)
+                    if (renderer && renderer.enabled && renderer.gameObject.activeInHierarchy)
+                        top = Mathf.Max(top, renderer.bounds.max.y);
+                point.y = top + .27f;
+                return point;
+            }
+        }
         public float RescueProgress { get; private set; }
 
         public int HelpersDusted => helpersDusted;
@@ -86,6 +103,7 @@ namespace Amusnet.World
                 pollenParticles = new ParticleSystem.Particle[pollenTrail.main.maxParticles];
             }
             RememberHome(girl);
+            girlRenderers = girl.actor.GetComponentsInChildren<Renderer>();
             foreach (Walker villager in villagers)
             {
                 Vector3 home = villager.actor.position;
