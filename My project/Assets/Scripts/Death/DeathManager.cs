@@ -51,10 +51,12 @@ namespace Butterfly.Death
         public static event Action DeathFinished;
 
         public bool IsDying { get; private set; }
+        /// <summary>While true, Die() is ignored (e.g. during a cutscene).</summary>
+        public static bool Invulnerable { get; set; }
 
         // Enter Play Mode without a domain reload keeps statics.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Instance = null; DeathStarted = null; Pooped = null; ScoreAwarded = null; DeathFinished = null; }
+        static void ResetStatics() { Instance = null; DeathStarted = null; Pooped = null; ScoreAwarded = null; DeathFinished = null; Invulnerable = false; }
 
         void Awake()
         {
@@ -70,7 +72,7 @@ namespace Butterfly.Death
         /// <summary>Entry point for every killer.</summary>
         public void Die(DeathCause cause, GameObject butterfly)
         {
-            if (IsDying || cause == null || butterfly == null) return;
+            if (IsDying || Invulnerable || cause == null || butterfly == null) return;
             // No deaths on the menu, while paused, during the win cinematic or after the run has ended.
             if (GameFlow.Instance != null && !GameFlow.Instance.IsRunning) return;
             StartCoroutine(Sequence(cause, butterfly));

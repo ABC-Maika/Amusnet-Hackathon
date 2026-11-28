@@ -18,7 +18,9 @@ namespace Butterfly.UI
         {
             public Func<Vector3?> where;   // null when the task is not available
             public Color color;
-            public Image icon;
+            public Image icon;      // dark badge; the whole pointer is moved, rotated and scaled through it
+            public Image chevron;
+            public Image ring;
             public float dist;
             public Vector3 at;
         }
@@ -34,7 +36,7 @@ namespace Butterfly.UI
         Transform player;
         Camera cam;
         RectTransform root;
-        Sprite chevron;
+        Sprite chevron, disc, ringSprite;
         float rescanAt;
 
         /// <summary>Points at a task while where() returns a position; return null when the task is done or unavailable.</summary>
@@ -48,6 +50,8 @@ namespace Butterfly.UI
             var c = FindAnyObjectByType<ButterflyController>();
             if (c) player = c.transform;
             chevron = MakeChevron();
+            disc = MakeDisc(false);
+            ringSprite = MakeDisc(true);
 
             var canvasGo = new GameObject("Task Pointer Canvas");
             canvasGo.transform.SetParent(transform, false);
@@ -95,14 +99,29 @@ namespace Butterfly.UI
 
         void Track(Func<Vector3?> where, Color color)
         {
+            // Fortnite-style badge: dark disc, thin tinted rim, chevron on top.
             var go = new GameObject("Pointer", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(root, false);
+            var bg = go.GetComponent<Image>();
+            bg.sprite = disc;
+            bg.color = new Color(.05f, .07f, .1f, .75f);
+            bg.raycastTarget = false;
+            go.SetActive(false);
+            ((RectTransform)go.transform).sizeDelta = Vector2.one * iconSize * 1.7f;
+            var rim = Layer(go.transform, "Rim", ringSprite, iconSize * 1.7f);
+            var arrow = Layer(go.transform, "Chevron", chevron, iconSize);
+            entries.Add(new Entry { where = where, color = color, icon = bg, ring = rim, chevron = arrow });
+        }
+
+        static Image Layer(Transform parent, string name, Sprite sprite, float size)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
-            img.sprite = chevron;
+            img.sprite = sprite;
             img.raycastTarget = false;
-            img.enabled = false;
-            ((RectTransform)go.transform).sizeDelta = Vector2.one * iconSize;
-            entries.Add(new Entry { where = where, color = color, icon = img });
+            ((RectTransform)go.transform).sizeDelta = Vector2.one * size;
+            return img;
         }
 
         void LateUpdate()
@@ -115,7 +134,7 @@ namespace Butterfly.UI
             visible.Clear();
             foreach (var e in entries)
             {
-                e.icon.enabled = false;
+                e.icon.gameObject.SetActive(false);
                 if (!live) continue;
                 var p = e.where();
                 if (p == null) continue;
@@ -141,9 +160,11 @@ namespace Butterfly.UI
                 rt.anchoredPosition = new Vector2(Mathf.Sin(ang), Mathf.Cos(ang)) * radius;
                 rt.localRotation = Quaternion.Euler(0f, 0f, -ang * Mathf.Rad2Deg);
                 rt.localScale = Vector3.one * Mathf.Lerp(.7f, 1.25f, near);
-                var col = e.color; col.a = Mathf.Lerp(.35f, 1f, near);
-                e.icon.color = col;
-                e.icon.enabled = true;
+                var col = e.color; col.a = Mathf.Lerp(.5f, 1f, near);
+                e.chevron.color = col;
+                e.ring.color = col;
+                e.icon.color = new Color(.05f, .07f, .1f, Mathf.Lerp(.55f, .85f, near));
+                e.icon.gameObject.SetActive(true);
             }
         }
 
@@ -164,6 +185,23 @@ namespace Butterfly.UI
                             if (Inside(poly, p)) hit++;
                         }
                     tex.SetPixel(x, y, new Color(1f, 1f, 1f, hit / 9f));
+                }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f), 100f);
+        }
+
+        // A soft-edged disc, or just its thin rim.
+        static Sprite MakeDisc(bool rimOnly)
+        {
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = new Vector2(x + .5f - n / 2f, y + .5f - n / 2f).magnitude / (n / 2f);
+                    float a = Mathf.Clamp01((1f - d) * n / 2f);                                   // outer edge
+                    if (rimOnly) a = Mathf.Min(a, Mathf.Clamp01((d - .86f) * n / 2f));            // keep only the outer ring
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
                 }
             tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f), 100f);
