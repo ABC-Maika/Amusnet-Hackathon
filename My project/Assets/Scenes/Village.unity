@@ -595571,6 +595571,7 @@ MonoBehaviour:
   yardPrefab: {fileID: 3219816727784662775, guid: f47293d91b904ad2f9d5741113275fbf, type: 3}
   yard: {fileID: 523771813}
   entrance: {fileID: 1728569630}
+  villageFlock: {fileID: 1738713490}
 --- !u!4 &2135996302
 Transform:
   m_ObjectHideFlags: 0
@@ -595586,6 +595587,7 @@ Transform:
   m_Children:
   - {fileID: 523771814}
   - {fileID: 1728569630}
+  - {fileID: 1738713491}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &523222317
@@ -595962,6 +595964,148 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1621575380}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &225865869
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1738713491}
+    m_Modifications:
+    - target: {fileID: 820056034322742288, guid: 4d2eb753e594fed9abc1e69d1f087d5a, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 11.16162
+      objectReference: {fileID: 0}
+    - target: {fileID: 820056034322742288, guid: 4d2eb753e594fed9abc1e69d1f087d5a, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -2.0556657
+      objectReference: {fileID: 0}
+    - target: {fileID: 820056034322742288, guid: 4d2eb753e594fed9abc1e69d1f087d5a, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -13.034613
+      objectReference: {fileID: 0}
+    - target: {fileID: 820056034322742288, guid: 4d2eb753e594fed9abc1e69d1f087d5a, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7771459
+      objectReference: {fileID: 0}
+    - target: {fileID: 820056034322742288, guid: 4d2eb753e594fed9abc1e69d1f087d5a, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 820056034322742288, guid: 4d2eb753e594fed9abc1e69d1f087d5a, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.6293204
+      objectReference: {fileID: 0}
+    - target: {fileID: 820056034322742288, guid: 4d2eb753e594fed9abc1e69d1f087d5a, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 820056034322742288, guid: 4d2eb753e594fed9abc1e69d1f087d5a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 820056034322742288, guid: 4d2eb753e594fed9abc1e69d1f087d5a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 820056034322742288, guid: 4d2eb753e594fed9abc1e69d1f087d5a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4736137382149007773, guid: 4d2eb753e594fed9abc1e69d1f087d5a, type: 3}
+      propertyPath: m_Name
+      value: Detox Wheat Trough
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 4d2eb753e594fed9abc1e69d1f087d5a, type: 3}
+--- !u!4 &225865870 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 820056034322742288, guid: 4d2eb753e594fed9abc1e69d1f087d5a, type: 3}
+  m_PrefabInstance: {fileID: 225865869}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &999359898
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 999359899}
+  m_Layer: 0
+  m_Name: Rescued flock rally point
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &999359899
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 999359898}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 2.9616196, y: -0.50935245, z: -11.334611}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1738713491}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1738713489
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1738713491}
+  - component: {fileID: 1738713490}
+  m_Layer: 0
+  m_Name: Village Wheat Flock
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1738713490
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1738713489}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14eee9a08665438193575718dc60518c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Amusnet.ChickenEscape.VillageFlock
+  rallyPoint: {fileID: 999359899}
+  trough: {fileID: 225865870}
+  stainMaterial: {fileID: 2100000, guid: 7dd1239f435a4cbb828982d259733385, type: 2}
+--- !u!4 &1738713491
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1738713489}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 999359899}
+  - {fileID: 225865870}
+  m_Father: {fileID: 2135996302}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

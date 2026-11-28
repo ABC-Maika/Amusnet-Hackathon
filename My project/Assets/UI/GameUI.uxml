@@ -25,6 +25,8 @@
             <ui:Label name="coverStatus" text="" class="cover-status cover-status--off" />
             <ui:Label name="toast" text="" class="hud-toast hud-toast--off" />
             <ui:Label name="activityPrompt" class="hud-toast hud-toast--off activity-prompt" picking-mode="Ignore" />
+            <ui:Label name="flockTask" class="hud-toast flock-task" picking-mode="Ignore" />
+            <ui:Label name="flockMarker" class="flock-marker" picking-mode="Ignore" />
             <ui:Label text="Esc to pause" class="hud-hint" />
         </ui:VisualElement>
 
