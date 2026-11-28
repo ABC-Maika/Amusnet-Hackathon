@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
@@ -41,6 +42,7 @@ public class MainMenu : MonoBehaviour
     {
         if (starting) return;
         starting = true;
+        AudioManager.Tap();
         // The logo drifts up and the buttons drop (MainMenu.uss, .menu--exit); the camera swoops once they're gone.
         menuScreen.pickingMode = PickingMode.Ignore;
         menuScreen.AddToClassList("menu--exit");

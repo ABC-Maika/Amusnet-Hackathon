@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using UnityEngine;
 
 namespace Amusnet.ChickenEscape
@@ -19,6 +20,7 @@ namespace Amusnet.ChickenEscape
         float bondedAt = float.NegativeInfinity;
         float recoverAt;
         float safeUntil;
+        float pawDistance;
         bool exhausted;
 
         public Vector3 Velocity => velocity;
@@ -104,6 +106,15 @@ namespace Amusnet.ChickenEscape
             vertical = motor.isGrounded ? -2f : vertical - 19f * Time.deltaTime;
             motor.Move((velocity + Vector3.up * vertical) * Time.deltaTime);
             float actual = Vector3.ProjectOnPlane(motor.velocity, Vector3.up).magnitude;
+            if (motor.isGrounded && actual > .45f)
+            {
+                pawDistance += actual * Time.deltaTime;
+                if (pawDistance >= .87f)
+                {
+                    pawDistance %= .87f;
+                    AudioManager.Play(SoundCue.Footstep, transform.position, .22f, 1.43f, 18f);
+                }
+            }
             animator.SetFloat(Speed, Mathf.Min(2f, actual / 3.8f), .095f, Time.deltaTime);
             float bank = Vector3.Dot(direction, transform.right) * -11f * Mathf.Clamp01(actual / 5f);
             float bow = Mathf.Sin(Mathf.PI * Mathf.Clamp01(bond));

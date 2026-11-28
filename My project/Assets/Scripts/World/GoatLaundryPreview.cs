@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using UnityEngine;
 
 namespace Amusnet.World
@@ -14,7 +15,7 @@ namespace Amusnet.World
             [System.NonSerialized] public bool pulled;
         }
 
-        private enum Phase { Waiting, Approaching, ApproachingVillager, Tugging, Dropping, Returning, BackingUp, Dragging, RunningThroughGate, Finished, PatrolBump }
+        private enum Phase { Waiting, Approaching, ApproachingVillager, Tugging, Dropping, Returning, BackingUp, Dragging, RunningThroughGate, Finished, PatrolBump, MutantPatrol }
 
         [SerializeField] private ParticleSystem pollen;
         [SerializeField] private WindSystem wind;
@@ -38,9 +39,8 @@ namespace Amusnet.World
         private Quaternion homeRotation;
         private Quaternion dropRotation;
         private float elapsed;
-        private float gait;
-        private bool walking;
-        private float headPitch;
+        private GoatMotion motion;
+        private float travel;
         private Vector3 sheetStartPosition;
         private Quaternion sheetStartRotation;
         private Vector3 sheetStartScale;
@@ -54,9 +54,24 @@ namespace Amusnet.World
         [SerializeField] private float bumpRadius = 0.8f;
         [SerializeField] private UnityEngine.Events.UnityEvent<Transform> onPatrolBump = new();
 
+        private MutantGoatQuest mutation;
+
         private int patrolIndex;
         private Transform bumpTarget;
         private float nextBumpTime;
+
+        public bool LaundryChainCompleted { get; private set; }
+        public bool IsMutated => phase == Phase.MutantPatrol;
+
+        internal bool BeginMutantPatrol(MutantGoatQuest quest, bool preview)
+        {
+            if (mutation || (!preview && (!LaundryChainCompleted || IsInSheetChase)))
+                return false;
+
+            mutation = quest;
+            SetPhase(Phase.MutantPatrol);
+            return true;
+        }
 
         public bool ShirtPulled => shirt.pulled;
         public bool LineDown { get; private set; }
@@ -82,6 +97,7 @@ namespace Amusnet.World
 
         private void Awake()
         {
+            motion = new GoatMotion(goat ? goat.Find("Body") : null, head, legs);
             if (!pollen) return; // resolved later from the player (UsePlayerPollen)
             home = goat.position;
             homeRotation = goat.rotation;
@@ -106,7 +122,33 @@ namespace Amusnet.World
 
         private void LateUpdate()
         {
-            if (!UsePlayerPollen()) return;
+            travel = 0f;
+            if (phase == Phase.MutantPatrol)
+            {
+                if (mutation.TryAnimateHouseImpact(motion, Time.deltaTime))
+                    return;
+
+                if (mutation.TryGetPatrolDestination(out Vector3 destination))
+                {
+                    bool reached = WalkTo(new Vector3(destination.x, goat.position.y, destination.z));
+                    mutation.FollowGround();
+                    int planted = mutation.AnimateMutantWalk(motion, Time.deltaTime, travel);
+                    mutation.StampSteps(planted);
+                    if (reached)
+                        mutation.AdvanceWaypoint();
+                }
+                else
+                {
+                    motion.Tick(Time.deltaTime, 0f, GoatMotion.Pose.Braced, 0f);
+                }
+                return;
+            }
+
+            if (!UsePlayerPollen())
+            {
+                motion.Tick(Time.deltaTime, 0f, GoatMotion.Pose.Relaxed, 0f);
+                return;
+            }
             Vector3 air = wind ? wind.Sample(pollen.transform.position, Time.time) : Vector3.zero;
             var drift = pollen.velocityOverLifetime;
             drift.x = air.x;
@@ -117,8 +159,6 @@ namespace Amusnet.World
                 CatchPollen();
 
             elapsed += Time.deltaTime;
-            walking = false;
-            headPitch = 0f;
             switch (phase)
             {
                 case Phase.Waiting:
@@ -188,11 +228,16 @@ namespace Amusnet.World
                     break;
             }
 
-            if (!walking)
-                foreach (Transform leg in legs)
-                    leg.localRotation = Quaternion.RotateTowards(leg.localRotation, Quaternion.identity, 220f * Time.deltaTime);
-            head.localRotation = Quaternion.RotateTowards(head.localRotation,
-                Quaternion.Euler(headPitch, 0f, 0f), 280f * Time.deltaTime);
+            GoatMotion.Pose pose = phase switch
+            {
+                Phase.Tugging => GoatMotion.Pose.Tugging,
+                Phase.Dropping when target == sheet => GoatMotion.Pose.Carrying,
+                Phase.BackingUp or Phase.Dragging => GoatMotion.Pose.Carrying,
+                Phase.ApproachingVillager or Phase.PatrolBump => GoatMotion.Pose.Braced,
+                Phase.RunningThroughGate => GoatMotion.Pose.Escaping,
+                _ => GoatMotion.Pose.Relaxed
+            };
+            motion.Tick(Time.deltaTime, travel, pose, elapsed);
             BlendSheetPose();
         }
         private void Patrol()
@@ -274,16 +319,23 @@ namespace Amusnet.World
             if (offset.sqrMagnitude < 0.005f)
                 return true;
 
-            walking = true;
-            goat.rotation = Quaternion.RotateTowards(goat.rotation,
-                Quaternion.LookRotation(backwards ? -offset : offset), 420f * Time.deltaTime);
-            goat.position = Vector3.MoveTowards(goat.position, destination, 2f * Time.deltaTime);
-            gait += (backwards ? -12f : 12f) * Time.deltaTime;
-            for (int i = 0; i < legs.Length; i++)
+            bool mutant = phase == Phase.MutantPatrol;
+            Vector3 start = goat.position;
+            Quaternion rotation = Quaternion.RotateTowards(goat.rotation,
+                Quaternion.LookRotation(backwards ? -offset : offset), (mutant ? 110f : 420f) * Time.deltaTime);
+            if (mutant)
             {
-                Quaternion step = Quaternion.Euler(Mathf.Sin(gait + i * Mathf.PI) * 21f, 0f, 0f);
-                legs[i].localRotation = Quaternion.RotateTowards(legs[i].localRotation, step, 300f * Time.deltaTime);
+                bool facingDestination = Vector3.Dot(rotation * Vector3.forward, offset.normalized) >= 0.8f;
+                Vector3 next = facingDestination ? Vector3.MoveTowards(start, destination, 3.8f * Time.deltaTime) : start;
+                if (mutation.TryMoveToHouseContact(next, rotation))
+                    travel = Vector2.Distance(new Vector2(start.x, start.z),
+                        new Vector2(goat.position.x, goat.position.z));
+                return false;
             }
+
+            goat.rotation = rotation;
+            goat.position = Vector3.MoveTowards(start, destination, 2f * Time.deltaTime);
+            travel = Vector3.Distance(start, goat.position) * (backwards ? -1f : 1f);
             return false;
         }
 
@@ -293,7 +345,6 @@ namespace Amusnet.World
             towardCloth.y = 0f;
             goat.rotation = Quaternion.RotateTowards(
                 goat.rotation, Quaternion.LookRotation(towardCloth), 420f * Time.deltaTime);
-            headPitch = -12f + Mathf.Sin(elapsed * 19f) * 12f;
             if (elapsed < 0.85f)
                 return;
 
@@ -408,12 +459,20 @@ namespace Amusnet.World
 
         private void SetPhase(Phase next)
         {
+            if (next == Phase.Approaching)
+                AudioManager.Play(SoundCue.Goat, goat.position + Vector3.up, .48f, 1f, 27f);
+            else if (next is Phase.Tugging or Phase.Dropping)
+                AudioManager.Play(SoundCue.Cloth, goat.position, .38f);
             phase = next;
+            if (next == Phase.Finished && LineDown && timber && timber.Released)
+                LaundryChainCompleted = true;
             elapsed = 0f;
         }
 
         private void OnGUI()
         {
+            // Preview-scene hints only: the real game (which has a GameFlow) shows none.
+            if (GameFlow.Instance != null) return;
             string status = phase switch
             {
                 Phase.Approaching => "The goat spotted the pollen.",
@@ -422,6 +481,7 @@ namespace Amusnet.World
                 Phase.BackingUp => "The goat got the sheet and is backing up!",
                 Phase.Dragging => "The goat is dragging the sheet toward the gate!",
                 Phase.RunningThroughGate => "The goat dropped the sheet and is running for the gate!",
+                Phase.MutantPatrol => "The mutant goat is loose!",
                 Phase.Finished when GoatEscaped => "The goat escaped through the gate!",
                 Phase.Finished => "The goat pulled down the washing line.",
                 _ when gate && gate.SheetCollected => "The villager brought the sheet in.",

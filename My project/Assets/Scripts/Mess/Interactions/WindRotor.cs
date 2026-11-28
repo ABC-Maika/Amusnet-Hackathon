@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using System.Collections;
 using UnityEngine;
 
@@ -16,6 +17,8 @@ namespace Amusnet.Mess
             angle += (16f + 6f * Mathf.Sin(Time.time * 2f + transform.position.x)) * Time.deltaTime;
             rotor.localRotation = Quaternion.Euler(0,0,angle);
         }
+        protected override SoundCue? ImpactCue => SoundCue.Wood;
+
         protected override void OnInteracted(MessManager manager) => StartCoroutine(Blow(manager));
         private IEnumerator Blow(MessManager manager)
         {

@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using System.Collections;
 using UnityEngine;
 
@@ -8,6 +9,8 @@ namespace Amusnet.Mess
         [SerializeField] private bool tumble;
         [SerializeField] private Terrain terrain;
         private void OnTriggerEnter(Collider other) => TryInteractWith(other);
+
+        protected override SoundCue? ImpactCue => SoundCue.Cloth;
 
         protected override void OnInteracted(MessManager manager)
         {

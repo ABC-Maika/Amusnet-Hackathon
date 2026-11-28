@@ -14,6 +14,13 @@ namespace Amusnet.Mess
         private void Awake() => instance = this;
         private void OnDestroy() { if (instance == this) instance = null; }
 
+        public Vector3 NearestPoint(Vector3 point)
+        {
+            if (z.Length < 2) return transform.position;
+            float x = Mathf.Clamp(point.x, startX, startX + step * (z.Length - 1));
+            return new Vector3(x, transform.position.y, ZAt(x, point.z));
+        }
+
         public static float ZAt(float x, float fallback)
         {
             if (!instance) instance = FindAnyObjectByType<RiverLane>();

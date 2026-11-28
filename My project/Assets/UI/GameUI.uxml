@@ -25,6 +25,8 @@
             <ui:Label name="coverStatus" text="" class="cover-status cover-status--off" />
             <ui:Label name="toast" text="" class="hud-toast hud-toast--off" />
             <ui:Label name="activityPrompt" class="hud-toast hud-toast--off activity-prompt" picking-mode="Ignore" />
+            <ui:Label name="flockTask" class="hud-toast flock-task" picking-mode="Ignore" />
+            <ui:Label name="flockMarker" class="flock-marker" picking-mode="Ignore" />
             <ui:Label text="Esc to pause" class="hud-hint" />
         </ui:VisualElement>
 
@@ -90,13 +92,14 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <ui:VisualElement name="loseScreen" class="screen screen--scrim side-screen end-screen end-screen--lose hidden">
-            <b:MenuScrim class="side-scrim" picking-mode="Ignore" />
-            <ui:VisualElement class="side-column" picking-mode="Ignore">
-                <ui:Label text="GAME OVER" class="kicker end-kicker reveal" />
-                <ui:Label name="loseTitle" text="Caught!" class="display-title reveal delay-1" />
-                <ui:Label name="loseLine" text="The rebellion will remember your flight." class="lede reveal delay-2" />
-                <ui:VisualElement class="side-buttons" picking-mode="Ignore">
+        <ui:VisualElement name="loseScreen" class="screen end-screen end-screen--lose wasted-screen hidden">
+            <ui:VisualElement class="wasted-band" picking-mode="Ignore">
+                <ui:Label text="wasted" class="wasted-title" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="wasted-info" picking-mode="Ignore">
+                <ui:Label name="loseTitle" text="Caught!" class="wasted-cause" />
+                <ui:Label name="loseLine" text="The rebellion will remember your flight." class="wasted-line" />
+                <ui:VisualElement class="wasted-buttons" picking-mode="Ignore">
                     <ui:VisualElement class="reveal delay-3" picking-mode="Ignore">
                         <ui:VisualElement class="pbtn-wrap pbtn-wrap--primary">
                             <ui:VisualElement class="pbtn-glow--outer" picking-mode="Ignore" />

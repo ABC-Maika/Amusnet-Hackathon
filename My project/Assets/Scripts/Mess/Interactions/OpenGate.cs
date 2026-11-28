@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using System.Collections;
 using UnityEngine;
 
@@ -9,6 +10,8 @@ namespace Amusnet.Mess
         [SerializeField] private Interactable next;
 
         private void OnTriggerEnter(Collider other) => TryInteractWith(other);
+
+        protected override SoundCue? ImpactCue => SoundCue.Gate;
 
         protected override void OnInteracted(MessManager manager) => StartCoroutine(Swing(manager));
 

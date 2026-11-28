@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Amusnet.Audio;
 using UnityEngine.AI;
 using Amusnet.Mess;
 using Butterfly.Death;
@@ -114,6 +115,8 @@ namespace Amusnet.World
         Vector3 campFlameScale;
         Quaternion campFlameRotation;
         float campLightRange, campLightIntensity, houseLightIntensity, smokeRate;
+        AudioManager.Loop campAudio, houseAudio;
+        float nextWaterSound;
         const float NpcPad = 0.9f;
         string fallbackLine = "";
 
@@ -126,6 +129,8 @@ namespace Amusnet.World
         void Start()
         {
             cam = Camera.main;
+            campAudio = AudioManager.StartLoop(SoundCue.Fire, camp, 15f);
+            houseAudio = AudioManager.StartLoop(SoundCue.Fire, roof, 24f);
             foreach (var entry in navigation)
             {
                 if (!entry.building || !entry.obstacle || !entry.obstacle.isActiveAndEnabled) continue;
@@ -171,6 +176,8 @@ namespace Amusnet.World
             float dt = Time.deltaTime;
             phaseTime += dt;
             GrowCampfire(dt);
+            campAudio.Gain = Mathf.Lerp(.18f, .32f, campGrow);
+            houseAudio.Gain = phase == Phase.Burning ? .39f : 0f;
             if (spit) spit.Rotate(Vector3.right, 38f * dt, Space.Self);
             FlickerFire();
             UpdateBubble();
@@ -212,6 +219,7 @@ namespace Amusnet.World
 
             phase = Phase.Startled;
             phaseTime = 0f;
+            AudioManager.Play(SoundCue.Voice, head.position, .36f);
             chair.BeginJump(OutsideBuildings(chair.LandingPoint));
             Say("Shoo, bug!", new Color(1f, 0.35f, 0.25f), 2f);
         }
@@ -360,6 +368,11 @@ namespace Amusnet.World
         void Throw(Helper h)
         {
             Vector3 from = h.t.position + Vector3.up * 1.3f + h.t.forward * 0.5f;
+            if (Time.time >= nextWaterSound && AudioManager.IsNear(from, 24f))
+            {
+                AudioManager.Play(SoundCue.Splash, from, .26f, 1.18f, 24f);
+                nextWaterSound = Time.time + .72f;
+            }
             Vector3 target = houseTop + Vector3.down * 0.8f + Random.insideUnitSphere * 0.8f;
             const float T = 0.8f, g = 9.81f;
             Vector3 flat = target - from; float dy = flat.y; flat.y = 0f;

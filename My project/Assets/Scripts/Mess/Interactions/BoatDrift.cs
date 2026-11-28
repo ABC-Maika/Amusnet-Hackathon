@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using Amusnet.World;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -67,6 +68,8 @@ namespace Amusnet.Mess
             if (c) player = c.transform;
             if (mooring) ropeStart = mooring.position + Vector3.up * 0.5f;
         }
+
+        protected override SoundCue? ImpactCue => SoundCue.Gate;
 
         protected override void OnInteracted(MessManager manager)
         {

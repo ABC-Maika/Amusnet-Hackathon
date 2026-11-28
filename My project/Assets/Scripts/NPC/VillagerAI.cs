@@ -2,6 +2,7 @@ using Amusnet.Mess;
 using Amusnet.World;
 using Butterfly.Death;
 using Butterfly.NPC;
+using Amusnet.Audio;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -10,7 +11,7 @@ namespace Amusnet.NPC
     [RequireComponent(typeof(NavMeshAgent))]
     public sealed class VillagerAI : MonoBehaviour
     {
-        public enum Activity { Walking, Working, Idle, Investigating, Chasing, Complaining }
+        public enum Activity { Walking, Working, Idle, Investigating, Chasing, Complaining, Fleeing }
 
         [SerializeField] private MessManager mess;
         [SerializeField] private Animator animator;
@@ -27,6 +28,7 @@ namespace Amusnet.NPC
 
         public Activity CurrentActivity { get; private set; }
         private NavMeshAgent agent;
+        private GoatFleeNavigation goatFlee;
         private ShelterState shelter;
         private WingGust gust;
         private Camera view;
@@ -64,6 +66,7 @@ namespace Amusnet.NPC
         private void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
+            goatFlee = new GoatFleeNavigation();
             roamPath = new NavMeshPath();
             if (!mess) mess = FindAnyObjectByType<MessManager>(); // spawned villagers live in a different scene from the scorekeeper
             shelter = mess.GetComponent<ShelterState>();
@@ -111,7 +114,7 @@ namespace Amusnet.NPC
 
         private void Notice(Interactable source, int amount)
         {
-            if (!Live || !agent.isOnNavMesh || !source
+            if (!Live || CurrentActivity == Activity.Fleeing || !agent.isOnNavMesh || !source
                 || (source.transform.position - transform.position).sqrMagnitude > HearingRadius * HearingRadius) return;
             if (expressiveRig && Time.time >= takeNoticeAfter)
             {
@@ -125,7 +128,21 @@ namespace Amusnet.NPC
 
         private void Update()
         {
+            bool fleeing = CurrentActivity == Activity.Fleeing;
+            if (goatFlee.Update(agent, Live, fleeing))
+            {
+                if (!fleeing)
+                {
+                    startledUntil = 0f;
+                    SetActivity(Activity.Fleeing, 0f);
+                }
+                Animate();
+                return;
+            }
+
             if (!agent.isOnNavMesh) return;
+            if (fleeing)
+                SetActivity(Activity.Idle, 2f);
             // Outside live play nobody keeps hunting the butterfly: back to the everyday routine.
             if (!Live && CurrentActivity is Activity.Investigating or Activity.Chasing) SetActivity(Activity.Idle, 2f);
             remaining -= Time.deltaTime;
@@ -220,19 +237,22 @@ namespace Amusnet.NPC
 
         private void SetActivity(Activity activity, float seconds)
         {
+            if (Live && CurrentActivity != activity && activity is Activity.Chasing or Activity.Complaining)
+                AudioManager.Play(SoundCue.Voice, transform.position + Vector3.up * 1.4f, .26f, .96f, 19f);
             CurrentActivity = activity;
             remaining = seconds;
             swingAt = 0f;
-            if (activity is Activity.Investigating or Activity.Chasing or Activity.Complaining)
+            if (activity is Activity.Investigating or Activity.Chasing or Activity.Complaining or Activity.Fleeing)
                 dailyRoutine?.Interrupt();
-            bool travelling = activity is Activity.Walking or Activity.Investigating or Activity.Chasing;
+            bool travelling = activity is Activity.Walking or Activity.Investigating or Activity.Chasing or Activity.Fleeing;
             if (agent.isOnNavMesh)
             {
                 if (!travelling) agent.ResetPath();
                 agent.isStopped = !travelling;
                 float baseSpeed = activity == Activity.Chasing ? 3.8f : activity == Activity.Investigating ? 2.6f : 1.65f;
                 // Angry villagers only hurry when they are after the butterfly.
-                agent.speed = travelling && activity != Activity.Walking ? baseSpeed * AngerSpeed : baseSpeed;
+                agent.speed = activity == Activity.Fleeing ? 5.2f :
+                    travelling && activity != Activity.Walking ? baseSpeed * AngerSpeed : baseSpeed;
             }
             var tier = Anger ? Anger.Tier : AngerTier.Calm;
             bubble.text = activity switch
@@ -245,6 +265,7 @@ namespace Amusnet.NPC
                     AngerTier.Annoyed => "Swat it!",
                     _ => "Hey!"
                 },
+                Activity.Fleeing => "Run!",
                 Activity.Complaining => tier >= AngerTier.Angry ? "That butterfly again!" : "What a mess!",
                 _ => ""
             };
@@ -282,8 +303,9 @@ namespace Amusnet.NPC
             bool useNet = CanUse(AngerTools.Net), useSwatter = !useNet && CanUse(AngerTools.Swatter);
             if (useNet && !net) HeldTool();
             if (useSwatter && !swatter) HeldTool();
-            if (net) net.gameObject.SetActive(useNet);
-            if (swatter) swatter.gameObject.SetActive(useSwatter);
+            bool fleeing = CurrentActivity == Activity.Fleeing;
+            if (net) net.gameObject.SetActive(useNet && !fleeing);
+            if (swatter) swatter.gameObject.SetActive(useSwatter && !fleeing);
         }
 
         private void Swing()
@@ -405,9 +427,16 @@ namespace Amusnet.NPC
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), 240f * Time.deltaTime);
         }
 
+        private float nextFootstep;
+
         private void Animate()
         {
             float speed = agent.velocity.magnitude;
+            if (Live && speed > .4f && Time.time >= nextFootstep)
+            {
+                nextFootstep = Time.time + Mathf.Clamp(.9f / speed, .29f, .75f);
+                AudioManager.Play(SoundCue.Footstep, transform.position, .22f, 1f, 16f);
+            }
             if (expressiveRig)
             {
                 bool startled = Time.time < startledUntil;

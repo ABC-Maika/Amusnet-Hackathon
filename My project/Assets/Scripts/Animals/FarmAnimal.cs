@@ -1,4 +1,5 @@
 using Amusnet.Mess;
+using Amusnet.World;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -19,6 +20,8 @@ namespace Amusnet.Animals
 
         public bool IsAlarmed { get; private set; }
         private NavMeshAgent agent;
+        private GoatFleeNavigation goatFlee;
+        private bool escapingGoat;
         private Vector3 home;
         private Vector3 bodyRest;
         private Quaternion headRest;
@@ -31,6 +34,7 @@ namespace Amusnet.Animals
         private void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
+            goatFlee = new GoatFleeNavigation();
             home = transform.position;
             bodyRest = body.localPosition;
             headRest = head.localRotation;
@@ -71,8 +75,23 @@ namespace Amusnet.Animals
 
         private void Update()
         {
+            bool fleeing = goatFlee.Update(agent, !GameFlow.Instance || GameFlow.Instance.IsRunning, escapingGoat);
             if (!agent.isOnNavMesh) return;
-            if (Time.time >= nextDeparture)
+            if (fleeing)
+            {
+                IsAlarmed = true;
+                agent.speed = Mathf.Max(panicSpeed, 5.4f);
+            }
+            else if (escapingGoat)
+            {
+                IsAlarmed = false;
+                agent.ResetPath();
+                agent.isStopped = false;
+                agent.speed = walkSpeed;
+                nextDeparture = Time.time + 1.5f;
+            }
+            escapingGoat = fleeing;
+            if (!fleeing && Time.time >= nextDeparture)
             {
                 IsAlarmed = false;
                 agent.speed = walkSpeed;

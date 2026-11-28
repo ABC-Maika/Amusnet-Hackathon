@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using System.Collections;
 using UnityEngine;
 
@@ -55,6 +56,8 @@ namespace Amusnet.Mess
         }
 
         private void OnTriggerEnter(Collider other) => TryInteractWith(other);
+
+        protected override SoundCue? ImpactCue => SoundCue.Chicken;
 
         protected override void OnInteracted(MessManager manager)
         {
