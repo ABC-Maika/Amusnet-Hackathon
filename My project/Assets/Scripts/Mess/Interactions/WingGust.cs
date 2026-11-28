@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -9,7 +10,6 @@ namespace Amusnet.Mess
         [SerializeField] private Transform visual;
         [SerializeField] private Animator wings;
         [SerializeField] private ParticleSystem gust;
-        [SerializeField] private AudioSource sound;
         [SerializeField] private float reach = 5.8f;
         private MessManager mess;
         private CharacterController motor;
@@ -107,7 +107,7 @@ namespace Amusnet.Mess
             if (direction.sqrMagnitude < .01f) direction = transform.forward;
             gust.transform.rotation = Quaternion.LookRotation(direction);
             gust.Emit(30);
-            sound.Play();
+            AudioManager.Play(SoundCue.Wings, point: transform.position, gain: .43f, pitch: 1.17f, range: 20f);
             if (movingCask) return movingCask.Flick();
             if (!target) return false;
             bool connect = lastImpact && Time.time <= linkedUntil &&

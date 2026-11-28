@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using UnityEngine;
 
 namespace Amusnet.World
@@ -19,6 +20,7 @@ namespace Amusnet.World
                 return false;
 
             Released = true;
+            AudioManager.Play(SoundCue.Branch, contact, .55f, .86f, 30f);
             foreach (Rigidbody log in logs)
             {
                 log.isKinematic = false;

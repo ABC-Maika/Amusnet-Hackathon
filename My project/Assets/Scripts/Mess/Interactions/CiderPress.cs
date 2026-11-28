@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using System.Collections;
 using UnityEngine;
 
@@ -7,6 +8,8 @@ namespace Amusnet.Mess
     {
         [SerializeField] private Transform screw, platen, juice, cork;
         [SerializeField] private Interactable bell;
+        protected override SoundCue? ImpactCue => SoundCue.Wood;
+
         protected override void OnInteracted(MessManager manager) => StartCoroutine(Press(manager));
         private IEnumerator Press(MessManager manager)
         {

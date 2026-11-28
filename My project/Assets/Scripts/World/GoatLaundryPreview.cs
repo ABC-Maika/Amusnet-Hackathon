@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using UnityEngine;
 
 namespace Amusnet.World
@@ -458,6 +459,10 @@ namespace Amusnet.World
 
         private void SetPhase(Phase next)
         {
+            if (next == Phase.Approaching)
+                AudioManager.Play(SoundCue.Goat, goat.position + Vector3.up, .48f, 1f, 27f);
+            else if (next is Phase.Tugging or Phase.Dropping)
+                AudioManager.Play(SoundCue.Cloth, goat.position, .38f);
             phase = next;
             if (next == Phase.Finished && LineDown && timber && timber.Released)
                 LaundryChainCompleted = true;

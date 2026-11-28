@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using System.Collections;
 using UnityEngine;
 
@@ -7,6 +8,8 @@ namespace Amusnet.Mess
     {
         [SerializeField] private Transform timber;
         [SerializeField] private Interactable[] receivers;
+        protected override SoundCue? ImpactCue => SoundCue.Branch;
+
         protected override void OnInteracted(MessManager manager) => StartCoroutine(Fall(manager));
         private IEnumerator Fall(MessManager manager)
         {

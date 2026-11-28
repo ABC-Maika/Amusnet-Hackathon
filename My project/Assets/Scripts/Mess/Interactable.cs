@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using Amusnet.Audio;
+using UnityEngine;
 
 namespace Amusnet.Mess
 {
@@ -28,7 +29,7 @@ namespace Amusnet.Mess
             HasInteracted = true;
             ChainRoot = cause && cause.ChainRoot ? cause.ChainRoot : this;
             ChainRoot.ChainLength++;
-            Sound(impact);
+            PlayImpact();
             if (debris) debris.Play();
             manager.RecordInteraction(this);
             OnInteracted(manager);
@@ -38,21 +39,16 @@ namespace Amusnet.Mess
         /// <summary>The ground props land on: the assigned terrain, or the loaded map's terrain when the map is its own scene.</summary>
         protected static Terrain Ground(Terrain assigned) => assigned ? assigned : Terrain.activeTerrain;
 
-        protected void Sound(AudioClip clip, float pitch = 1f)
+        protected virtual SoundCue? ImpactCue => null;
+
+        protected virtual void PlayImpact()
         {
-            if (!clip) return;
-            if (!TryGetComponent<AudioSource>(out var source))
-            {
-                source = gameObject.AddComponent<AudioSource>();
-                source.playOnAwake = false;
-                source.spatialBlend = .82f;
-                source.minDistance = 6f;
-                source.maxDistance = 28f;
-                source.rolloffMode = AudioRolloffMode.Linear;
-            }
-            source.pitch = pitch;
-            source.PlayOneShot(clip, .62f);
+            if (ImpactCue is SoundCue cue) AudioManager.Play(cue, transform.position);
+            else Sound(impact);
         }
+
+        protected void Sound(AudioClip clip, float pitch = 1f) =>
+            AudioManager.Play(clip, transform.position, .48f, pitch);
 
         protected virtual void OnInteracted(MessManager manager) { }
 

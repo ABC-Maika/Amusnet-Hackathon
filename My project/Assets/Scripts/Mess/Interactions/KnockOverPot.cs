@@ -1,4 +1,5 @@
 using System.Collections;
+using Amusnet.Audio;
 using UnityEngine;
 
 namespace Amusnet.Mess
@@ -11,6 +12,9 @@ namespace Amusnet.Mess
         [SerializeField] private LooseHay bale;
 
         private void OnTriggerEnter(Collider other) => TryInteractWith(other);
+
+        // The pot hits the ground at the end of the tipping animation.
+        protected override void PlayImpact() { }
 
         protected override void OnInteracted(MessManager manager)
         {
@@ -32,6 +36,7 @@ namespace Amusnet.Mess
                 yield return null;
             }
             SetAngle(84f, hinge);
+            AudioManager.Play(SoundCue.Ceramic, ceramic.position, .48f);
             if (bale) bale.TryInteract(manager, this);
         }
 

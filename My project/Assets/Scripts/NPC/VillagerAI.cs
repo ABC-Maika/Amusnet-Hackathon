@@ -2,6 +2,7 @@ using Amusnet.Mess;
 using Amusnet.World;
 using Butterfly.Death;
 using Butterfly.NPC;
+using Amusnet.Audio;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -21,6 +22,9 @@ namespace Amusnet.NPC
         [SerializeField] private float chaseRadius = 9f;
         [SerializeField, Tooltip("Rest breaks wander to a random spot this far around the rest spot, so the village feels alive.")]
         private float wanderRadius = 7f;
+        [SerializeField, Tooltip("Rest breaks often head for a random spot anywhere in the village instead of staying near home.")]
+        private bool roamVillage = true;
+        [SerializeField, Range(0f, 1f)] private float roamChance = .75f;
 
         public Activity CurrentActivity { get; private set; }
         private NavMeshAgent agent;
@@ -37,6 +41,7 @@ namespace Amusnet.NPC
         private float remaining;
         private float repathIn;
         private bool nextWork = true;
+        private NavMeshPath roamPath;
         private VillagerDailyRoutine dailyRoutine;
 
         [Header("Anger tools")]
@@ -62,6 +67,8 @@ namespace Amusnet.NPC
         {
             agent = GetComponent<NavMeshAgent>();
             goatFlee = new GoatFleeNavigation();
+            roamPath = new NavMeshPath();
+            if (!mess) mess = FindAnyObjectByType<MessManager>(); // spawned villagers live in a different scene from the scorekeeper
             shelter = mess.GetComponent<ShelterState>();
             gust = mess.GetComponent<WingGust>();
             view = Camera.main;
@@ -230,6 +237,8 @@ namespace Amusnet.NPC
 
         private void SetActivity(Activity activity, float seconds)
         {
+            if (Live && CurrentActivity != activity && activity is Activity.Chasing or Activity.Complaining)
+                AudioManager.Play(SoundCue.Voice, transform.position + Vector3.up * 1.4f, .26f, .96f, 19f);
             CurrentActivity = activity;
             remaining = seconds;
             swingAt = 0f;
@@ -340,6 +349,27 @@ namespace Amusnet.NPC
             private void OnDestroy() { if (owner) owner.liveTraps--; }
         }
 
+        /// <summary>Sets where a spawned villager works and rests.</summary>
+        public void SetHome(Vector3 position) => workplace = restSpot = position;
+
+        // A random walkable spot anywhere on the terrain; false when the NavMesh has none nearby.
+        private bool RandomVillageSpot(out Vector3 spot)
+        {
+            spot = default;
+            var terrain = Terrain.activeTerrain;
+            if (!terrain) return false;
+            Vector3 origin = terrain.transform.position, size = terrain.terrainData.size;
+            for (int i = 0; i < 6; i++)
+            {
+                var p = origin + new Vector3(Random.value * size.x, 0f, Random.value * size.z);
+                p.y = terrain.SampleHeight(p) + origin.y;
+                // Only spots with a full walkable route from here (the NavMesh has cut-off islands).
+                if (NavMesh.SamplePosition(p, out var hit, 6f, agent.areaMask) && NavMesh.CalculatePath(transform.position, hit.position, agent.areaMask, roamPath)
+                    && roamPath.status == NavMeshPathStatus.PathComplete) { spot = hit.position; return true; }
+            }
+            return false;
+        }
+
         private void BeginRoutine()
         {
             SetActivity(Activity.Walking, 12f);
@@ -353,8 +383,17 @@ namespace Amusnet.NPC
             Vector3 spot = restSpot;
             if (!nextWork)
             {
-                Vector2 r = Random.insideUnitCircle * wanderRadius;
-                spot += new Vector3(r.x, 0f, r.y);
+                if (roamVillage && Random.value < roamChance && RandomVillageSpot(out var far))
+                {
+                    spot = far;
+                    // Long walks need longer than the default timeout (flat distance at stroll speed, with slack).
+                    remaining = Mathf.Max(remaining, Vector3.ProjectOnPlane(far - transform.position, Vector3.up).magnitude / 1.65f * 1.5f + 4f);
+                }
+                else
+                {
+                    Vector2 r = Random.insideUnitCircle * wanderRadius;
+                    spot += new Vector3(r.x, 0f, r.y);
+                }
             }
             if (!WalkTo(nextWork ? workplace : spot) && !(!nextWork && WalkTo(restSpot)))
                 SetActivity(Activity.Idle, 1f);
@@ -388,9 +427,16 @@ namespace Amusnet.NPC
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), 240f * Time.deltaTime);
         }
 
+        private float nextFootstep;
+
         private void Animate()
         {
             float speed = agent.velocity.magnitude;
+            if (Live && speed > .4f && Time.time >= nextFootstep)
+            {
+                nextFootstep = Time.time + Mathf.Clamp(.9f / speed, .29f, .75f);
+                AudioManager.Play(SoundCue.Footstep, transform.position, .22f, 1f, 16f);
+            }
             if (expressiveRig)
             {
                 bool startled = Time.time < startledUntil;
