@@ -81,7 +81,7 @@ namespace Amusnet.World
             return original - carved > 0.30f;
         }
         private readonly Bounds[] stompContact = new Bounds[1];
-        private readonly List<(GameObject Object, Bounds Bounds, Material Material)> crushableProps = new();
+        private readonly List<(GameObject Object, Bounds Bounds)> crushableProps = new();
         private Terrain terrain;
         private TerrainCollider terrainCollider;
         private TerrainData originalTerrain;
@@ -89,6 +89,7 @@ namespace Amusnet.World
         private Vector3 originalTerrainPosition;
         private float[,] originalHeights;
         private Renderer[] goatParts;
+        private MutantGoatImpact impactCollider;
         private Bounds[] goatContact;
         private float nextCrushCheck;
         private Camera cinematicCamera;
@@ -136,7 +137,11 @@ namespace Amusnet.World
                 float progress = Mathf.Clamp01(growthElapsed / GrowthDuration);
                 goat.localScale = originalScale * Mathf.SmoothStep(1f, GrowthMultiplier, progress);
                 if (progress >= 1f)
+                {
+                    impactCollider = goat.gameObject.AddComponent<MutantGoatImpact>();
+                    impactCollider.FitToGoat(goatParts);
                     stage = QuestStage.Mutated;
+                }
                 return;
             }
 
@@ -187,7 +192,7 @@ namespace Amusnet.World
             stage = QuestStage.Growing;
             activeQuests[gameObject.scene] = this;
             PrepareCraterTerrain();
-            FindCrushableProps();
+            FindLaunchableProps();
             FollowGround();
             FindGrowthClearance();
             applicationBurst.transform.position = goat.TransformPoint(0f, 0.8f, 0f);
@@ -561,7 +566,7 @@ namespace Amusnet.World
             return count;
         }
 
-        private void FindCrushableProps()
+        private void FindLaunchableProps()
         {
             foreach (GameObject root in gameObject.scene.GetRootGameObjects())
             {
@@ -578,7 +583,7 @@ namespace Amusnet.World
                     Bounds bounds = renderers[0].bounds;
                     for (int i = 1; i < renderers.Length; i++)
                         bounds.Encapsulate(renderers[i].bounds);
-                    crushableProps.Add((prop.gameObject, bounds, renderers[0].sharedMaterial));
+                    crushableProps.Add((prop.gameObject, bounds));
                 }
             }
         }
@@ -586,6 +591,9 @@ namespace Amusnet.World
         private void CrushScenery(Bounds[] contactAreas, int count)
         {
             Destructible.Crush(gameObject.scene, contactAreas, count);
+            if (!impactCollider)
+                return;
+
             for (int i = crushableProps.Count - 1; i >= 0; i--)
             {
                 var prop = crushableProps[i];
@@ -599,8 +607,7 @@ namespace Amusnet.World
                 {
                     if (!prop.Bounds.Intersects(contactAreas[area]))
                         continue;
-                    prop.Object.SetActive(false);
-                    BlastFx.Debris(prop.Bounds, prop.Material, 4, contactAreas[area].center, 12f, 6f);
+                    impactCollider.LaunchProp(prop.Object, prop.Bounds);
                     crushableProps.RemoveAt(i);
                     break;
                 }
