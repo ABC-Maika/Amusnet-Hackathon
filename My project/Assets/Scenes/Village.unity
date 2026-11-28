@@ -149854,6 +149854,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a2262beb5a4deb4468a7d9244d4e2dd3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Amusnet.NPC.VillagerCrowd
+  standaloneNavigation: {fileID: 23800000, guid: 1e9368dfba3744b4bb5471109dafb903, type: 2}
   prefabs:
   - {fileID: 8572329464265922395, guid: 8991bac56c0d5a249bed9a0a26a7bdf1, type: 3}
   - {fileID: 1720444742855522748, guid: 6b43d58796768d1429607af17c9c1834, type: 3}
@@ -187675,6 +187676,10 @@ PrefabInstance:
     - target: {fileID: 2694091771297163691, guid: cec31a798046b2e4f988b0afc46bc620, type: 3}
       propertyPath: m_Name
       value: Villager - East
+      objectReference: {fileID: 0}
+    - target: {fileID: 2694091771297163691, guid: cec31a798046b2e4f988b0afc46bc620, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3326056336747672337, guid: cec31a798046b2e4f988b0afc46bc620, type: 3}
       propertyPath: m_LocalPosition.x
@@ -569949,9 +569954,6 @@ MonoBehaviour:
   - actor: {fileID: 231097188}
     animator: {fileID: 231097187}
     fountainSpot: {fileID: 326835156}
-  - actor: {fileID: 729081445}
-    animator: {fileID: 729081444}
-    fountainSpot: {fileID: 1439860927}
   entryRim: {fileID: 498698440}
   water: {fileID: 1700733425}
   exit: {fileID: 295366322}
