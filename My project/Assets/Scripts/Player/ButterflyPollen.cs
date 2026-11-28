@@ -7,6 +7,7 @@ public sealed class ButterflyPollen : MonoBehaviour
 {
     private ParticleSystem trail;
     private ButterflyController player;
+    private Amusnet.Audio.AudioManager.Loop sparkle;
     public bool IsEmitting { get; private set; }
 
     /// <summary>The player's pollen that is live right now. Map content saved with the map's own preview
@@ -75,6 +76,8 @@ public sealed class ButterflyPollen : MonoBehaviour
             return;
 
         IsEmitting = held;
+        if (held && sparkle == null) sparkle = Amusnet.Audio.AudioManager.StartLoop(Amusnet.Audio.SoundCue.Pollen, transform, 0f);
+        if (sparkle != null) sparkle.Gain = held ? .16f : 0f;
         var emission = trail.emission;
         emission.enabled = held;
         if (held)

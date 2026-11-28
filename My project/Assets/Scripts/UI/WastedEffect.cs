@@ -57,6 +57,7 @@ public class WastedEffect : MonoBehaviour
         var source = gameObject.AddComponent<AudioSource>();
         source.ignoreListenerPause = true;
         source.spatialBlend = 0f;
+        source.outputAudioMixerGroup = Amusnet.Audio.AudioManager.SfxGroup;
         source.clip = clip ??= BuildClip();
         source.Play();
     }

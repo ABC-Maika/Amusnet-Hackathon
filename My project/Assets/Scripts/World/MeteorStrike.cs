@@ -14,7 +14,8 @@ using Random = UnityEngine.Random;
 /// meteorite hits the village at a random moment that day. The screen goes black, a shot follows the meteorite
 /// down through the sky, then a wide shot shows it hit the village and blow it apart in a mushroom cloud. The run
 /// ends through the win screen ("You lost, but your enemies lost too."). Plays through GameFlow.Win(), so gameplay, deaths and pause stop meanwhile.
-/// Everything is built from primitives and particles, no assets. Added to the GameFlow object at load.
+/// Everything is built from primitives and particles, no assets. Village carries a "Meteor Strike" object; in maps
+/// without one it is added to the GameFlow object at load.
 /// </summary>
 public class MeteorStrike : MonoBehaviour
 {
@@ -75,7 +76,16 @@ public class MeteorStrike : MonoBehaviour
     static void Attach()
     {
         var flow = GameFlow.Instance;
-        if (flow != null && !flow.GetComponent<MeteorStrike>()) flow.gameObject.AddComponent<MeteorStrike>();
+        if (flow != null && !FindAnyObjectByType<MeteorStrike>()) flow.gameObject.AddComponent<MeteorStrike>();
+    }
+
+    // A meteorite placed in the map (Village has one) wins over the copy riding on GameFlow, so only one rolls.
+    void Awake()
+    {
+        var flow = GameFlow.Instance;
+        if (flow == null || flow.gameObject == gameObject) return;
+        var rider = flow.GetComponent<MeteorStrike>();
+        if (rider != null && !rider.playing) Destroy(rider);
     }
 
     void Update()
@@ -147,6 +157,8 @@ public class MeteorStrike : MonoBehaviour
         captionAlpha = 0f;
 
         // 2. Sky shot: the camera rides beside the meteorite as it dives towards the village below.
+        // The roar is timed to land with the impact (skyShot + impactShot is about its length).
+        AudioManager.PlayFlat(SoundCue.Meteor, .7f);
         float skyEnd = 0.7f;
         for (float t = 0f; t < skyShot; t += Time.deltaTime)
         {

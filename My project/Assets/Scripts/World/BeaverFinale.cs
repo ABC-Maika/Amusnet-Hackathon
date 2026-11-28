@@ -121,6 +121,9 @@ namespace Amusnet.World
 
         void OnCollapsed(Destructible d)
         {
+            // Only a bridge blown up during live play opens the border, not one the meteor ending flattens.
+            var flow = GameFlow.Instance;
+            if (flow != null && (flow.Current != GameFlow.State.Playing || flow.WinPending)) return;
             if (phase == Phase.Closed && d.Type == Destructible.Kind.Bridge) StartCoroutine(OpenBorders());
         }
 
@@ -1063,6 +1066,7 @@ namespace Amusnet.World
             if (!clip) return null;
             var go = new GameObject("Sfx " + clip.name);
             var a = go.AddComponent<AudioSource>();
+            a.outputAudioMixerGroup = Amusnet.Audio.AudioManager.SfxGroup;
             a.clip = clip; a.loop = loop; a.spatialBlend = 0f; a.volume = GameSettings.SfxVolume * .8f; a.Play();
             if (!loop) Destroy(go, clip.length + .5f);
             return a;
