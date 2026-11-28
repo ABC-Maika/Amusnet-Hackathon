@@ -11,7 +11,7 @@ using UnityEngine;
 public static class OrchardChaseSceneBuilder
 {
     const string Source = "Assets/Scenes/Village.unity";
-    const string Target = "Assets/Scenes/Village Orchard Chase.unity";
+    const string Target = "Assets/Scenes/Variants/Village Orchard Chase.unity";
 
     [MenuItem("Tools/Orchard Chase/Build Scene")]
     public static void Build()

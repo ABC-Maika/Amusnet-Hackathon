@@ -48,7 +48,7 @@ namespace Amusnet.World
         {
             if (activeQuests.TryGetValue(scene, out var quest) && quest && quest.isActiveAndEnabled)
                 return quest;
-            var map = MapLoader.ReadyMap;
+            var map = SceneManager.GetActiveScene();
             if (map.IsValid() && activeQuests.TryGetValue(map, out quest) && quest && quest.isActiveAndEnabled)
                 return quest;
             return null;
@@ -129,7 +129,7 @@ namespace Amusnet.World
                 var activeFlow = GameFlow.Instance;
                 var activeDeath = Butterfly.Death.DeathManager.Instance;
                 if ((activeDeath && activeDeath.IsDying) || (activeFlow && !activeFlow.IsRunning &&
-                    MapLoader.ReadyMap == gameObject.scene && !Butterfly.UI.PauseMenu.IsPaused))
+                    activeFlow.gameObject.scene == gameObject.scene && !Butterfly.UI.PauseMenu.IsPaused))
                     EndCinematic();
                 else
                     cinematicElapsed += Time.deltaTime;
@@ -157,7 +157,7 @@ namespace Amusnet.World
 
             var flow = GameFlow.Instance;
             var death = Butterfly.Death.DeathManager.Instance;
-            if ((death && death.IsDying) || (flow && MapLoader.ReadyMap == gameObject.scene && !flow.IsRunning))
+            if ((death && death.IsDying) || (flow && flow.gameObject.scene == gameObject.scene && !flow.IsRunning))
                 return;
 
             var pollen = ButterflyPollen.Active;

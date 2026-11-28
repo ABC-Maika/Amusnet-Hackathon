@@ -72,7 +72,7 @@ namespace Amusnet.Audio
             instance = game.gameObject.AddComponent<AudioManager>();
             instance.flow = game;
             game.StateChanged += instance.OnStateChanged;
-            MapLoader.WhenReady(instance.PrepareVillage);
+            instance.PrepareVillage(game.gameObject.scene);
         }
 
         static AudioManager Get()
@@ -108,7 +108,6 @@ namespace Amusnet.Audio
             GameSettings.Changed -= ReadVolume;
             AngerLevels.TierChanged -= OnTierChanged;
             PredatorMeter.StageChanged -= OnPredatorStage;
-            MapLoader.MapReady -= PrepareVillage;
             if (mess) mess.MessCreated -= OnMessCreated;
             mess = null;
         }

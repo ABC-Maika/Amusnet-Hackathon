@@ -248,7 +248,7 @@ namespace Butterfly.UI
 
         void ApplyVillageLayout()
         {
-            if (villageLayoutApplied || MapLoader.ReadyMap.name != "Village" || !gameplayGroup)
+            if (villageLayoutApplied || gameObject.scene.name != "Village" || !gameplayGroup)
                 return;
 
             villageLayoutApplied = true;
@@ -283,7 +283,7 @@ namespace Butterfly.UI
 
         void UpdateAnger(float dt)
         {
-            if (MapLoader.ReadyMap.name == "Village" && angerPercent &&
+            if (gameObject.scene.name == "Village" && angerPercent &&
                 angerPercent.transform.parent is Transform card && card.name == "AngerCard")
             {
                 if (card.gameObject.activeSelf)
