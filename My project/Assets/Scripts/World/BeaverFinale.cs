@@ -121,6 +121,9 @@ namespace Amusnet.World
 
         void OnCollapsed(Destructible d)
         {
+            // Only a bridge blown up during live play opens the border, not one the meteor ending flattens.
+            var flow = GameFlow.Instance;
+            if (flow != null && (flow.Current != GameFlow.State.Playing || flow.WinPending)) return;
             if (phase == Phase.Closed && d.Type == Destructible.Kind.Bridge) StartCoroutine(OpenBorders());
         }
 
