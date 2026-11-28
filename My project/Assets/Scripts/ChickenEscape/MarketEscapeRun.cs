@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
@@ -33,8 +34,6 @@ namespace Amusnet.ChickenEscape
         [SerializeField] Transform laundry;
         [SerializeField] NavMeshObstacle laundryObstacle;
         [SerializeField] ParticleSystem barkWave, rescueBurst;
-        [SerializeField] AudioSource audioSource;
-        [SerializeField] AudioClip barkSound, latchSound, rescueSound, switchSound, alertSound, henSquawk;
         [SerializeField, Min(20f)] float chaseDuration = 168f;
 
         static bool skipBondOnRetry;
@@ -273,7 +272,7 @@ namespace Amusnet.ChickenEscape
                 if (!IsButterfly) Switch();
                 foreach (var hen in flock) hen.ScatterFrom(dog.transform.position);
                 Following = 0;
-                audioSource.PlayOneShot(barkSound, .82f);
+                AudioManager.Play(SoundCue.Bark, dog.transform.position, .49f, .88f);
             }
             dogWasCaught = DogCaptured;
             if (taken == 0) return;
@@ -282,14 +281,14 @@ namespace Amusnet.ChickenEscape
             Caught += taken;
             LastCatch = taken;
             capturedAt = Time.time;
-            if (henSquawk) audioSource.PlayOneShot(henSquawk, .8f);
+            AudioManager.Play(SoundCue.Chicken, keeper.transform.position, .48f);
         }
 
         void UntieDog()
         {
             butterfly.GustAt(dog.TetherKnot);
             dog.Befriend(butterfly.transform.position);
-            audioSource.PlayOneShot(rescueSound, .52f);
+            AudioManager.Play(SoundCue.Cloth, dog.TetherKnot, .30f, .92f, 17f);
             trustedAt = Time.time;
             Current = Phase.Trust;
         }
@@ -297,7 +296,7 @@ namespace Amusnet.ChickenEscape
         void Switch()
         {
             IsButterfly = !IsButterfly;
-            audioSource.PlayOneShot(switchSound, .58f);
+            AudioManager.Play(SoundCue.Wings, ActorPosition, .22f, 1.24f, 19f);
             if (!IsButterfly) return;
             if (dragging) SetDragging(false);
             butterfly.Board();
@@ -309,13 +308,13 @@ namespace Amusnet.ChickenEscape
             {
                 butterfly.GustAt(dog.Collar);
                 keeper.ReleaseDog();
-                audioSource.PlayOneShot(latchSound, .73f);
+                AudioManager.Play(SoundCue.Cloth, dog.Collar, .39f);
             }
             else if (CanUseLatch)
             {
                 butterfly.GustAt(gate.Latch);
                 gate.SetOpen(true);
-                audioSource.PlayOneShot(latchSound, .68f);
+                AudioManager.Play(SoundCue.Metal, gate.Latch, .46f);
                 RaiseAlarm();
             }
             else if (GustRemaining <= 0f)
@@ -325,7 +324,7 @@ namespace Amusnet.ChickenEscape
                 if (!keeper.TryDistract(point)) return;
                 butterfly.GustAt(point);
                 gustAt = Time.time + GustCooldown;
-                audioSource.PlayOneShot(switchSound, .83f);
+                AudioManager.Play(SoundCue.Wings, point, .42f);
             }
         }
 
@@ -353,14 +352,14 @@ namespace Amusnet.ChickenEscape
             barkWave.transform.SetPositionAndRotation(origin + Vector3.up * .28f,
                 Quaternion.LookRotation(dog.transform.forward + Vector3.up * .19f));
             barkWave.Emit(22);
-            audioSource.PlayOneShot(barkSound, .88f);
+            AudioManager.Play(SoundCue.Bark, origin, .65f, 1f, 31f);
         }
 
         void RaiseAlarm()
         {
             if (AlarmActive) return;
             AlarmActive = true;
-            audioSource.PlayOneShot(alertSound, .67f);
+            AudioManager.Play(SoundCue.Bell, gate.transform.position, .38f, .88f, 30f);
         }
 
         public Vector3 ToYard(Vector3 point) => transform.InverseTransformPoint(point);
@@ -418,7 +417,7 @@ namespace Amusnet.ChickenEscape
             Saved++;
             rescueBurst.transform.position = point + Vector3.up * .2f;
             rescueBurst.Emit(27);
-            audioSource.PlayOneShot(rescueSound, .76f);
+            AudioManager.Play(SoundCue.Chicken, point, .24f, 1.25f, 18f);
         }
 
         public void Pause(bool state)

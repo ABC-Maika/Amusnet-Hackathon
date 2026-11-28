@@ -1,5 +1,6 @@
 using System;
 using ButterflyUI;
+using Amusnet.Audio;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -171,7 +172,11 @@ public class GameHUD : MonoBehaviour
         settings = new SettingsPanel(settingsScreen);
         settings.BackClicked += CloseSettings;
 
-        root.Q<Button>("resumeButton").clicked += flow.TogglePause;
+        root.Q<Button>("resumeButton").clicked += () =>
+        {
+            AudioManager.Tap();
+            flow.TogglePause();
+        };
         root.Q<Button>("pauseSettingsButton").clicked += () =>
         {
             UIAnim.SetShown(pauseScreen, false);
@@ -248,6 +253,7 @@ public class GameHUD : MonoBehaviour
     /// <summary>Opens the shared settings screen; <paramref name="onClosed"/> runs when the player goes back.</summary>
     public void OpenSettings(Action onClosed)
     {
+        AudioManager.Tap();
         settings.Refresh();
         afterSettings = onClosed;
         UIAnim.SetShown(settingsScreen, true);
@@ -255,6 +261,7 @@ public class GameHUD : MonoBehaviour
 
     void CloseSettings()
     {
+        AudioManager.Tap();
         UIAnim.SetShown(settingsScreen, false);
         afterSettings?.Invoke();
         afterSettings = null;
@@ -265,6 +272,7 @@ public class GameHUD : MonoBehaviour
     {
         if (leaving) return;
         leaving = true;
+        AudioManager.Tap();
         UIAnim.Cover(fade, true);
         fade.schedule.Execute(loadScene).ExecuteLater(UIAnim.CoverMs + 50);
     }

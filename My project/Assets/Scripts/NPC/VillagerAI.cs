@@ -2,6 +2,7 @@ using Amusnet.Mess;
 using Amusnet.World;
 using Butterfly.Death;
 using Butterfly.NPC;
+using Amusnet.Audio;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -220,6 +221,8 @@ namespace Amusnet.NPC
 
         private void SetActivity(Activity activity, float seconds)
         {
+            if (Live && CurrentActivity != activity && activity is Activity.Chasing or Activity.Complaining)
+                AudioManager.Play(SoundCue.Voice, transform.position + Vector3.up * 1.4f, .26f, .96f, 19f);
             CurrentActivity = activity;
             remaining = seconds;
             swingAt = 0f;
@@ -405,9 +408,16 @@ namespace Amusnet.NPC
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), 240f * Time.deltaTime);
         }
 
+        private float nextFootstep;
+
         private void Animate()
         {
             float speed = agent.velocity.magnitude;
+            if (Live && speed > .4f && Time.time >= nextFootstep)
+            {
+                nextFootstep = Time.time + Mathf.Clamp(.9f / speed, .29f, .75f);
+                AudioManager.Play(SoundCue.Footstep, transform.position, .22f, 1f, 16f);
+            }
             if (expressiveRig)
             {
                 bool startled = Time.time < startledUntil;

@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -27,6 +28,7 @@ namespace Amusnet.ChickenEscape
 
         public void SetOpen(bool open)
         {
+            if (IsOpen != open) AudioManager.Play(SoundCue.Gate, transform.position, .31f);
             IsOpen = open;
             if (open) OpenedAt = Time.time;
             blocker.enabled = !open;

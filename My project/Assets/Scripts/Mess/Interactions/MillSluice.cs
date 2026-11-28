@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using System.Collections;
 using UnityEngine;
 
@@ -8,6 +9,8 @@ namespace Amusnet.Mess
         [SerializeField] private bool waterwheel;
         [SerializeField] private Transform moving, current;
         [SerializeField] private Interactable outlet;
+        protected override SoundCue? ImpactCue => waterwheel ? SoundCue.Wood : SoundCue.Gate;
+
         protected override void OnInteracted(MessManager manager) => StartCoroutine(Release(manager));
         private IEnumerator Release(MessManager manager)
         {
@@ -22,6 +25,7 @@ namespace Amusnet.Mess
                 if (!sent && u >= (waterwheel ? .36f : .29f))
                 {
                     sent = true;
+                    AudioManager.Play(SoundCue.Splash, current.position, .5f, .93f);
                     StartCoroutine(Carry(current,outlet,manager,waterwheel?.62f:.84f,waterwheel?.24f:-.12f,
                         waterwheel?.78f:.84f,false,false));
                 }

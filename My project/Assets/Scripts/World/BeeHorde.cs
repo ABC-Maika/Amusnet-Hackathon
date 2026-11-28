@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using UnityEngine;
 
 namespace Amusnet.World
@@ -19,6 +20,7 @@ namespace Amusnet.World
         private Quaternion originalRotation;
         private Quaternion reactionRotation;
         private bool reacting;
+        private AudioManager.Loop buzz;
 
         public Transform Target { get; private set; }
         public bool IsAttacking => deployed && phase == Phase.Attacking;
@@ -32,6 +34,7 @@ namespace Amusnet.World
             Target = villager;
             approachSpeed = villager ? Mathf.Max(travelSpeed, Vector3.Distance(flowers, AimPoint()) / 2.5f) : travelSpeed;
             deployed = true;
+            buzz ??= AudioManager.StartLoop(SoundCue.Bee, transform, 12f);
             SetPhase(villager ? Phase.Approaching : Phase.Settling);
         }
 
@@ -94,6 +97,7 @@ namespace Amusnet.World
         {
             phase = next;
             phaseTime = 0f;
+            buzz.Gain = phase switch { Phase.Attacking => .21f, Phase.Settling => .04f, _ => .13f };
         }
 
         private void ReactToStings()

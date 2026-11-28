@@ -1,4 +1,5 @@
 using System;
+using Amusnet.Audio;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -33,6 +34,7 @@ public class GameFlow : MonoBehaviour
         Current = skipMenu ? State.Playing : State.Menu;
         skipMenu = false;
         Time.timeScale = 1f;
+        AudioManager.Install(this);
     }
 
     void OnDestroy()

@@ -3,6 +3,7 @@ using System.Collections;
 using Amusnet.Mess;
 using Amusnet.World;
 using Butterfly.Death;
+using Amusnet.Audio;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -188,6 +189,7 @@ public class MeteorStrike : MonoBehaviour
         foreach (var ps in meteor.GetComponentsInChildren<ParticleSystem>()) ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         Destroy(meteor.gameObject);
         overlay = new Color(1f, 0.95f, 0.85f, 1f);
+        AudioManager.Play(SoundCue.Thunder, center, .85f, .68f, 270f);
         yield return null;
         Explode(center, radius);
         shake = 4f;
