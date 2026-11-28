@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Amusnet.Audio;
 using UnityEngine;
 
 namespace Amusnet.Mess
@@ -96,6 +97,7 @@ namespace Amusnet.Mess
         // Water splash: droplets thrown up plus a soft foam puff. `size` scales it (1 = a fish-sized splash).
         public static void Splash(Vector3 pos, float size)
         {
+            AudioManager.Play(SoundCue.Splash, pos, Mathf.Clamp(.25f + size * .12f, .32f, .6f), 1f, 27f);
             var root = new GameObject("Splash");
             root.transform.position = pos;
             Object.Destroy(root, 3f);

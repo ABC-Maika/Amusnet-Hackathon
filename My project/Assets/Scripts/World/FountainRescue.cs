@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using UnityEngine;
 using Unity.Cinemachine;
 
@@ -95,6 +96,8 @@ namespace Amusnet.World
             }
         }
 
+        private void Start() => AudioManager.StartLoop(SoundCue.Creek, water, 13f).Gain = .21f;
+
         private static void RememberHome(Walker walker)
         {
             walker.home = walker.actor.position;
@@ -152,6 +155,7 @@ namespace Amusnet.World
                 case Phase.FallingIn:
                     if (MoveGirlAcross(water.position, .6f, .55f))
                     {
+                        AudioManager.Play(SoundCue.Splash, water.position, .57f);
                         if (splash)
                         {
                             splash.Play();
@@ -367,6 +371,7 @@ namespace Amusnet.World
 
             if (splash)
                 splash.Emit(new ParticleSystem.EmitParams { position = villager.poolSpot + Vector3.up * .3f }, 24);
+            AudioManager.Play(SoundCue.Splash, villager.poolSpot, .43f);
             return true;
         }
 

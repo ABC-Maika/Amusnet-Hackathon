@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Amusnet.Audio;
 using Amusnet.Mess;
 using UnityEngine;
 using UnityEngine.Events;
@@ -83,6 +84,7 @@ namespace Butterfly.Death
             IsDying = true;
             DeathStarted?.Invoke(cause);
             onDeathStarted?.Invoke(cause);
+            PlayCapture(cause, butterfly.transform.position);
             cause.OnDeathBegin(butterfly);
 
             // Stop normal control.
@@ -118,6 +120,22 @@ namespace Butterfly.Death
         }
 
         // ---------- bird, frog, fish ----------
+
+        static void PlayCapture(DeathCause cause, Vector3 point)
+        {
+            var (cue, gain, pitch) = cause switch
+            {
+                BirdDeath => (SoundCue.Bird, .62f, 1.18f),
+                FrogDeath => (SoundCue.Frog, .56f, 1.03f),
+                RiverFish => (SoundCue.Splash, .57f, .94f),
+                SpiderDeath => (SoundCue.Branch, .29f, 1.36f),
+                SwatterDeath => (SoundCue.Wood, .52f, 1.19f),
+                NetDeath => (SoundCue.Cloth, .43f, .83f),
+                ZapperLampDeath => (SoundCue.Zap, .55f, 1.04f),
+                _ => (SoundCue.Wings, .39f, .9f)
+            };
+            AudioManager.Play(cue, point, gain, pitch, 30f);
+        }
 
         IEnumerator Eaten(DeathCause cause, Transform eater, GameObject butterfly, DeathCamera cam, Action<float> scored)
         {
@@ -165,6 +183,7 @@ namespace Butterfly.Death
             cause.OnDeathLanded(butterfly, point);
             var mess = FindFirstObjectByType<MessManager>();
             int before = mess ? mess.Score : 0;
+            AudioManager.Play(SoundCue.Wet, point, .56f, .92f, 25f);
             ChainReaction(point, cause);
             VFX.MessPop(point + Vector3.up * 0.2f);
             int gained = mess ? mess.Score - before : 0;

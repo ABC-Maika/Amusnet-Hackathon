@@ -1,3 +1,4 @@
+using Amusnet.Audio;
 using System.Collections;
 using UnityEngine;
 
@@ -12,6 +13,8 @@ namespace Amusnet.Mess
         {
             if(bough && !HasInteracted)bough.localRotation=Quaternion.Euler(0,0,2.1f*Mathf.Sin(Time.time*1.7f));
         }
+        protected override SoundCue? ImpactCue => SoundCue.Branch;
+
         protected override void OnInteracted(MessManager manager) => StartCoroutine(Harvest(manager));
         private IEnumerator Harvest(MessManager manager)
         {

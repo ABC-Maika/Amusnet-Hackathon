@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Amusnet.Audio;
 using UnityEngine;
 
 namespace Amusnet.Mess
@@ -74,6 +75,7 @@ namespace Amusnet.Mess
             Material mat = null;
             foreach (var r in renderers) if (r && r.sharedMaterial) { mat = r.sharedMaterial; break; }
             int n = kind == Kind.Tree ? 4 : kind == Kind.Bridge ? 14 : 16;
+            AudioManager.Play(kind == Kind.Tree ? SoundCue.Branch : SoundCue.Wood, bounds.center, .36f, .83f, 32f);
             BlastFx.Debris(bounds, mat, n, origin, power * (kind == Kind.Tree ? 0.5f : 1f), kind == Kind.Tree ? 10f : 30f);
             Collapsed?.Invoke(this);
         }

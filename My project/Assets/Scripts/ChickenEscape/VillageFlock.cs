@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Amusnet.Audio;
 using Amusnet.Mess;
 using Butterfly.Death;
 using UnityEngine;
@@ -56,7 +57,8 @@ namespace Amusnet.ChickenEscape
         Vector3 feedCenter, start;
         bool guiding, sentToFeed, running;
         int fedCount, stainCount, nextStain;
-        float nextLead, nextTask;
+        float nextLead, nextTask, nextFlockSound;
+        bool wetNext;
         string task;
 
         internal void Begin(ButterflyController butterfly, MarketEscapeRun yard, int saved)
@@ -151,11 +153,35 @@ namespace Amusnet.ChickenEscape
             }
 
             for (int i = 0; i < hens.Count; i++) StepHen(hens[i], i);
+            if (Time.time >= nextFlockSound)
+            {
+                PlayNearbyHen(visitor);
+                nextFlockSound = Time.time + 3.2f;
+            }
             if (Time.time >= nextTask)
             {
                 UpdateTask();
                 nextTask = Time.time + .35f;
             }
+        }
+
+        void PlayNearbyHen(Vector3 visitor)
+        {
+            HenRun nearest = null;
+            float distance = 8f * 8f;
+            foreach (var bird in hens)
+            {
+                float candidate = (bird.Hen.transform.position - visitor).sqrMagnitude;
+                if (candidate >= distance) continue;
+                nearest = bird;
+                distance = candidate;
+            }
+            if (nearest == null) return;
+
+            bool wet = wetNext && nearest.Meals > 0;
+            wetNext = !wetNext;
+            AudioManager.Play(wet ? SoundCue.Wet : SoundCue.Chicken, nearest.Hen.transform.position,
+                wet ? .19f : .26f, 1.15f, 17f);
         }
 
         void LeadFlock(Vector3 visitor)
