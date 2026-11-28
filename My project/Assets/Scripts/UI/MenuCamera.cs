@@ -66,6 +66,19 @@ public class MenuCamera : MonoBehaviour
         StartCoroutine(Fly(onArrived));
     }
 
+    internal Action CutToPlayer()
+    {
+        var brain = Camera.main ? Camera.main.GetComponent<CinemachineBrain>() : null;
+        var previous = brain != null ? brain.DefaultBlend : default;
+        if (brain != null)
+            brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.Cut, 0f);
+        HandOver();
+        return () =>
+        {
+            if (brain != null) brain.DefaultBlend = previous;
+        };
+    }
+
     IEnumerator Fly(Action onArrived)
     {
         flying = true;

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 /// <summary>
@@ -46,12 +47,20 @@ public class MainMenu : MonoBehaviour
         menuScreen.schedule.Execute(() =>
         {
             UIAnim.SetShown(menuScreen, false);
-            if (MenuCamera.Instance != null) MenuCamera.Instance.FlyToPlayer(flow.StartRun);
+            if (Application.CanStreamedLevelBeLoaded(ComicIntro.SceneName))
+                SceneManager.LoadSceneAsync(ComicIntro.SceneName, LoadSceneMode.Additive);
+            else if (MenuCamera.Instance != null) MenuCamera.Instance.FlyToPlayer(flow.StartRun);
             else flow.StartRun();
         }).ExecuteLater(UiExitMs);
     }
 
     const long UiExitMs = 300; // matches the .menu--exit transitions in MainMenu.uss
+
+    internal void HideForIntro()
+    {
+        starting = true;
+        UIAnim.SetShown(menuScreen, false);
+    }
 
     static void Quit()
     {
