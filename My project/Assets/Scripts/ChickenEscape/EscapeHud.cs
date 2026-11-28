@@ -45,6 +45,7 @@ namespace Amusnet.ChickenEscape
             menu = root.Q<Button>("menu");
             retry.clicked += PrimaryAction;
             menu.clicked += run.QuitToWorkspace;
+            run.PrepareFlock();
             pips.Clear();
             for (int i = 0; i < run.Total; i++)
                 pips.Add(new VisualElement());
@@ -174,7 +175,7 @@ namespace Amusnet.ChickenEscape
                 MarketEscapeRun.Phase.Farm when run.CanFreeDog => ("E", "Gust at the keeper to free the dog"),
                 MarketEscapeRun.Phase.Farm when run.DogCaptured => ("", "Fly to the dog before the keeper secures him."),
                 MarketEscapeRun.Phase.Farm when run.CanUseLatch => ("E", "Unlatch gate"),
-                MarketEscapeRun.Phase.Farm when run.JustCaught => ("", "The keeper caught a hen."),
+                MarketEscapeRun.Phase.Farm when run.JustCaught => ("", run.LastCatch == 2 ? "The keeper caught two hens." : "The keeper caught a hen."),
                 MarketEscapeRun.Phase.Farm when run.Keeper.DogPressure > .15f => ("", "The keeper is reaching for the dog."),
                 MarketEscapeRun.Phase.Farm when !run.IsButterfly && run.Dragging => ("Q", "Drop cloth"),
                 MarketEscapeRun.Phase.Farm when !run.IsButterfly && run.CanGrabLaundry => ("Q", "Drag cloth"),

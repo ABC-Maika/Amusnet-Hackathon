@@ -10,12 +10,19 @@ namespace Amusnet.ChickenEscape
         public enum Phase { MeetDog, Trust, Farm, Won, Lost }
         public enum Finish { Left, Lockdown, FlockAccountedFor, TooManyCaught, DogSecured }
 
-        public const int FlockLimit = 2;
-        public const int RescueTarget = 3;
+        public const int FlockLimit = 4;
+        public const int RescueTarget = 12;
+        const int FlockSize = 18;
         const float GustCooldown = 8.5f;
         const float CallRange = 6.25f;
         const float UntieRange = 2.65f;
         const float UntieHeight = 3.4f;
+        static readonly Vector2[] ExtraHenSpawns =
+        {
+            new(-2.63f, 2.98f), new(-1.34f, 2.98f), new(0f, 2.98f), new(1.36f, 2.98f), new(2.67f, 2.98f),
+            new(-2.72f, 4.00f), new(-1.47f, 3.88f), new(-.14f, 3.88f), new(2.70f, 4.13f),
+            new(-2.70f, 5.55f), new(2.68f, 5.42f), new(.03f, 6.06f)
+        };
 
         [SerializeField] EscapeDog dog;
         [SerializeField] EscapeButterfly butterfly;
@@ -28,7 +35,7 @@ namespace Amusnet.ChickenEscape
         [SerializeField] ParticleSystem barkWave, rescueBurst;
         [SerializeField] AudioSource audioSource;
         [SerializeField] AudioClip barkSound, latchSound, rescueSound, switchSound, alertSound, henSquawk;
-        [SerializeField, Min(20f)] float chaseDuration = 48f;
+        [SerializeField, Min(20f)] float chaseDuration = 168f;
 
         static bool skipBondOnRetry;
         VillageChickenEscape village;
@@ -44,6 +51,7 @@ namespace Amusnet.ChickenEscape
         public bool AlarmActive { get; private set; }
         public int Saved { get; private set; }
         public int Caught { get; private set; }
+        public int LastCatch { get; private set; }
         public int Following { get; private set; }
         public int Total => flock.Length;
         public float Elapsed { get; private set; }
@@ -102,9 +110,27 @@ namespace Amusnet.ChickenEscape
 
         void Awake()
         {
+            PrepareFlock();
             IsButterfly = true;
             if (IsHosted ? skipHostedBond : skipBondOnRetry) Current = Phase.Farm;
             if (!IsHosted) skipBondOnRetry = false;
+        }
+
+        internal void PrepareFlock()
+        {
+            int authored = flock.Length;
+            if (authored == 0 || authored >= FlockSize) return;
+
+            EscapeHen template = flock[authored - 1];
+            System.Array.Resize(ref flock, FlockSize);
+            for (int i = authored; i < FlockSize; i++)
+            {
+                Vector2 slot = ExtraHenSpawns[(i - authored) % ExtraHenSpawns.Length];
+                var hen = Instantiate(template, FromYard(new Vector3(slot.x, .02f, slot.y)), template.transform.rotation,
+                    template.transform.parent);
+                hen.name = $"Hen {i + 1}";
+                flock[i] = hen;
+            }
         }
 
         void Start()
@@ -124,6 +150,8 @@ namespace Amusnet.ChickenEscape
             gate.SetOpen(true);
             keeper.ShowDefeat(gate.Approach, YardVector(new Vector3(-.42f, 0f, -1f)));
         }
+
+        internal EscapeHen RescuedHen(int index) => flock[index];
 
         void Update()
         {
@@ -237,7 +265,7 @@ namespace Amusnet.ChickenEscape
                 }
             }
 
-            var taken = keeper.Step(dog, gate, flock, Current == Phase.Farm, hensInPen, passageBlocked, !PastExit(lead));
+            int taken = keeper.Step(dog, gate, flock, Current == Phase.Farm, hensInPen, passageBlocked, !PastExit(lead));
             if (keeper.HasSpottedSomeone) RaiseAlarm();
             if (DogCaptured && !dogWasCaught)
             {
@@ -248,10 +276,11 @@ namespace Amusnet.ChickenEscape
                 audioSource.PlayOneShot(barkSound, .82f);
             }
             dogWasCaught = DogCaptured;
-            if (!taken) return;
+            if (taken == 0) return;
 
-            Following--;
-            Caught++;
+            Following = Mathf.Max(0, Following - taken);
+            Caught += taken;
+            LastCatch = taken;
             capturedAt = Time.time;
             if (henSquawk) audioSource.PlayOneShot(henSquawk, .8f);
         }
@@ -303,6 +332,7 @@ namespace Amusnet.ChickenEscape
         void Bark()
         {
             Vector3 origin = dog.transform.position;
+            bool dogInPen = InPen(origin);
             if (keeper.HearBark(origin)) RaiseAlarm();
             for (int i = Following; i < FlockLimit; i++)
             {
@@ -311,6 +341,7 @@ namespace Amusnet.ChickenEscape
                 foreach (var hen in flock)
                 {
                     if (hen.Saved || hen.Caught || hen.Following) continue;
+                    if (!gate.IsOpen && InPen(hen.transform.position) != dogInPen) continue;
                     float distance = (hen.transform.position - origin).sqrMagnitude;
                     if (distance >= best) continue;
                     best = distance;

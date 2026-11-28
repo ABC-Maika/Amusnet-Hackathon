@@ -4091,7 +4091,7 @@ MonoBehaviour:
   switchSound: {fileID: 8300000, guid: 5fb2998ace0e5ec3cb6e883f72665715, type: 3}
   alertSound: {fileID: 8300000, guid: 004726187bb9ecc12a747fb521455159, type: 3}
   henSquawk: {fileID: 8300000, guid: 7090f31e13e89ab75a55e7221aa1779e, type: 3}
-  chaseDuration: 48
+  chaseDuration: 168
 --- !u!82 &3951398022852946177
 AudioSource:
   m_ObjectHideFlags: 0

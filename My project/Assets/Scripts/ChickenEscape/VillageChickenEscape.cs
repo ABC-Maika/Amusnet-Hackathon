@@ -14,6 +14,7 @@ namespace Amusnet.ChickenEscape
         [SerializeField] GameObject yardPrefab;
         [SerializeField] GameObject yard;
         [SerializeField] Transform entrance;
+        [SerializeField] VillageFlock villageFlock;
 
         MarketEscapeRun preparedRun, session;
         GameFlow flow;
@@ -33,6 +34,7 @@ namespace Amusnet.ChickenEscape
         void Awake()
         {
             preparedRun = yard.GetComponentInChildren<MarketEscapeRun>(true);
+            preparedRun.PrepareFlock();
             entranceLabel = entrance.GetComponentInChildren<TextMesh>(true);
         }
 
@@ -117,6 +119,7 @@ namespace Amusnet.ChickenEscape
                 entranceLabel.characterSize *= .84f;
             }
             Reward(completedThisVisit);
+            if (villageFlock) villageFlock.Begin(player, preparedRun, completedThisVisit);
         }
 
         void RememberCompletion(MarketEscapeRun run)
@@ -138,6 +141,7 @@ namespace Amusnet.ChickenEscape
             Destroy(yard);
             yard = Instantiate(yardPrefab, transform, false);
             preparedRun = yard.GetComponentInChildren<MarketEscapeRun>(true);
+            preparedRun.PrepareFlock();
         }
 
         void RestoreVillage()

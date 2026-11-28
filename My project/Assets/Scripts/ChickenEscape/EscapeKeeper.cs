@@ -18,6 +18,7 @@ namespace Amusnet.ChickenEscape
         const float EyeHeight = .80f;
         const float BarkHearing = 12.8f;
         const float HenGrabDistance = 1.18f;
+        const float SecondHenReach = 1.38f;
         const float HenLungeRange = 2.3f;
         const float DogReach = 1.5f;
         const float DogWarningTime = 1.24f;
@@ -41,19 +42,22 @@ namespace Amusnet.ChickenEscape
         NavMeshAgent agent;
         MarketEscapeRun yard;
         EscapeKeeperRig rig;
-        EscapeHen quarry, inHands;
+        EscapeHen quarry;
+        readonly EscapeHen[] heldHens = new EscapeHen[2];
+        readonly Vector3[] grabPoints = new Vector3[2];
+        readonly Vector3[] penSpots = new Vector3[2];
         EscapeDog heldDog, dogInReach;
         Vector3 barkPoint, decoyPoint, lastSeen, strikePoint;
         Vector3 henPositionOnGrab, dropPoint, firstPosition;
         float proceedsAt, nextPathAt, barkUntil, decoyUntil, tracksUntil, dogReachTime;
-        int waypoint, pose, pennedHens;
+        int waypoint, pose, pennedHens, heldCount;
         bool started;
 
         public PatrolState Current { get; private set; }
         public bool HasSpottedSomeone => Current is PatrolState.Pursuing or PatrolState.Windup or PatrolState.Lunging
             or PatrolState.CorneringDog or PatrolState.HoldingDog;
         public bool IsDistracted => Current == PatrolState.Distracted;
-        public bool IsHandlingHen => inHands != null;
+        public bool IsHandlingHen => heldCount > 0;
         public Vector3 DecoyPosition => decoyPoint;
         public Vector3 StrikePoint => strikePoint;
         public float DogPressure => Mathf.Clamp01(dogReachTime / DogWarningTime);
@@ -113,10 +117,10 @@ namespace Amusnet.ChickenEscape
             Recover(1.75f, "Startle");
         }
 
-        public EscapeHen Step(EscapeDog dog, EscapeGate gate, EscapeHen[] flock, bool heist,
+        public int Step(EscapeDog dog, EscapeGate gate, EscapeHen[] flock, bool heist,
             bool hensInPen, bool passageBlocked, bool dogInYard)
         {
-            if (!heist || !agent.isOnNavMesh) return null;
+            if (!heist || !agent.isOnNavMesh) return 0;
             rig?.Restore();
             if (!started)
             {
@@ -129,23 +133,23 @@ namespace Amusnet.ChickenEscape
             {
                 heldDog.PullToward(transform.position);
                 Face(heldDog.transform.position);
-                return null;
+                return 0;
             }
-            if (inHands)
+            if (IsHandlingHen)
             {
-                ReturnHen();
-                return null;
+                ReturnHens();
+                return 0;
             }
 
             if (Current == PatrolState.Windup)
             {
                 Face(strikePoint);
-                if (Time.time < proceedsAt) return null;
+                if (Time.time < proceedsAt) return 0;
                 ChangeState(PatrolState.Lunging);
                 proceedsAt = Time.time + .67f;
             }
-            if (Current == PatrolState.Lunging) return Lunge();
-            if (Current == PatrolState.Recovering && Time.time < proceedsAt) return null;
+            if (Current == PatrolState.Lunging) return Lunge(flock);
+            if (Current == PatrolState.Recovering && Time.time < proceedsAt) return 0;
 
             Vector3 dogPosition = dog.transform.position;
             bool dogAvailable = dogInYard && dog.CanBeCaught;
@@ -157,7 +161,7 @@ namespace Amusnet.ChickenEscape
                 if (!dogInGrabbingRange && !henTooClose)
                 {
                     Go(PatrolState.Distracted, decoyPoint, 5.25f);
-                    return null;
+                    return 0;
                 }
                 decoyUntil = 0f;
             }
@@ -165,7 +169,7 @@ namespace Amusnet.ChickenEscape
             if (dogInGrabbingRange)
             {
                 CornerDog(dog);
-                return null;
+                return 0;
             }
 
             dogInReach = null;
@@ -203,7 +207,7 @@ namespace Amusnet.ChickenEscape
                 if (Within(yard.FromYard(Patrol[waypoint]), .72f)) waypoint = (waypoint + 1) % Patrol.Length;
                 Go(PatrolState.Patrolling, yard.FromYard(Patrol[waypoint]), 3.15f);
             }
-            return null;
+            return 0;
         }
 
         void CornerDog(EscapeDog dog)
@@ -248,25 +252,44 @@ namespace Amusnet.ChickenEscape
             return nearest;
         }
 
-        EscapeHen Lunge()
+        int Lunge(EscapeHen[] flock)
         {
             Go(PatrolState.Lunging, strikePoint, 7.25f, .10f);
-            if (quarry && !quarry.Caught && !quarry.Saved && !yard.InPen(quarry.transform.position) &&
-                Within(quarry.transform.position, HenGrabDistance) && ClearTo(quarry.transform.position))
+            if (CanGrab(quarry, HenGrabDistance))
             {
-                henPositionOnGrab = quarry.transform.position;
-                inHands = quarry;
-                inHands.Lift();
+                GrabHen(quarry);
+                EscapeHen second = null;
+                float nearest = .95f * .95f;
+                foreach (var hen in flock)
+                {
+                    if (!hen.Following) continue;
+                    float separation = Flat(hen.transform.position - grabPoints[0]).sqrMagnitude;
+                    if (separation >= nearest || !CanGrab(hen, SecondHenReach)) continue;
+                    nearest = separation;
+                    second = hen;
+                }
+                if (second) GrabHen(second);
+                henPositionOnGrab = heldCount == 2 ? (grabPoints[0] + grabPoints[1]) * .5f : grabPoints[0];
                 ChangeState(PatrolState.ScoopingHen);
                 proceedsAt = Time.time + ScoopTime;
                 tracksUntil = 0f;
-                return inHands;
+                return heldCount;
             }
             if (Time.time >= proceedsAt) Recover(.78f, "Watch");
-            return null;
+            return 0;
         }
 
-        void ReturnHen()
+        bool CanGrab(EscapeHen hen, float range) => hen && !hen.Caught && !hen.Saved &&
+            !yard.InPen(hen.transform.position) && Within(hen.transform.position, range) && ClearTo(hen.transform.position);
+
+        void GrabHen(EscapeHen hen)
+        {
+            grabPoints[heldCount] = hen.transform.position;
+            heldHens[heldCount++] = hen;
+            hen.Lift();
+        }
+
+        void ReturnHens()
         {
             if (Current == PatrolState.ScoopingHen)
             {
@@ -286,8 +309,12 @@ namespace Amusnet.ChickenEscape
                 if (!Within(approach, .54f)) return;
 
                 Vector3 pen = holdingPen ? holdingPen.position : firstPosition + yard.YardVector(Vector3.forward);
-                int slot = pennedHens++;
-                dropPoint = pen + yard.YardVector(new Vector3((slot % 3 - 1) * .41f, 0f, slot / 3 * .32f));
+                for (int i = 0; i < heldCount; i++)
+                {
+                    int slot = pennedHens++;
+                    penSpots[i] = pen + yard.YardVector(new Vector3((slot % 4 - 1.5f) * .35f, 0f, slot / 4 * .29f));
+                }
+                dropPoint = heldCount == 2 ? (penSpots[0] + penSpots[1]) * .5f : penSpots[0];
                 Stop("Watch");
                 ChangeState(PatrolState.PuttingHenDown);
                 proceedsAt = Time.time + SetDownTime;
@@ -295,8 +322,12 @@ namespace Amusnet.ChickenEscape
 
             Face(dropPoint);
             if (Time.time < proceedsAt) return;
-            inHands.ReleaseInPen(dropPoint);
-            inHands = null;
+            for (int i = 0; i < heldCount; i++)
+            {
+                heldHens[i].ReleaseInPen(penSpots[i]);
+                heldHens[i] = null;
+            }
+            heldCount = 0;
             Recover(.42f, "Watch");
         }
 
@@ -321,14 +352,17 @@ namespace Amusnet.ChickenEscape
                 case PatrolState.CarryingHen:
                 {
                     Vector3 grip = rig.Cradle(ChestGrip, 0f, 1f);
-                    inHands.CarryAt(grip - Vector3.up * .20f, transform.forward, .28f);
+                    for (int i = 0; i < heldCount; i++)
+                        heldHens[i].CarryAt(grip + CarryOffset(i), transform.forward, .28f);
                     break;
                 }
                 case PatrolState.PuttingHenDown:
                 {
                     float down = Ease(Progress(SetDownTime));
                     Vector3 grip = rig.Cradle(Vector3.Lerp(ChestGrip, dropPoint + Vector3.up * .24f, down), down, 1f);
-                    inHands.CarryAt(grip - Vector3.up * .19f, transform.forward, .32f * (1f - down));
+                    for (int i = 0; i < heldCount; i++)
+                        heldHens[i].CarryAt(Vector3.Lerp(grip + CarryOffset(i), penSpots[i], down * down),
+                            transform.forward, .32f * (1f - down));
                     break;
                 }
                 case PatrolState.CorneringDog when dogInReach:
@@ -351,11 +385,16 @@ namespace Amusnet.ChickenEscape
             float crouch = Mathf.Lerp(.6f, 1f, Ease(progress * 4.4f)) * (1f - lift);
             Vector3 contact = henPositionOnGrab + Vector3.up * .27f;
             Vector3 grip = rig.Cradle(Vector3.Lerp(contact, ChestGrip, lift), crouch, 1f);
-            Vector3 raised = grip - Vector3.up * .20f;
-            raised.y = Mathf.Max(henPositionOnGrab.y, raised.y);
-            Vector3 henPosition = Vector3.Lerp(henPositionOnGrab, raised, Ease(Mathf.InverseLerp(.17f, .47f, progress)));
-            inHands.CarryAt(henPosition, transform.forward, Mathf.Lerp(1f, .28f, lift));
+            float gathered = Ease(Mathf.InverseLerp(.17f, .47f, progress));
+            for (int i = 0; i < heldCount; i++)
+            {
+                Vector3 raised = grip + CarryOffset(i);
+                raised.y = Mathf.Max(grabPoints[i].y, raised.y);
+                heldHens[i].CarryAt(Vector3.Lerp(grabPoints[i], raised, gathered), transform.forward, Mathf.Lerp(1f, .28f, lift));
+            }
         }
+
+        Vector3 CarryOffset(int index) => transform.right * (heldCount == 2 ? (index * 2 - 1) * .18f : 0f) - Vector3.up * .20f;
 
         Vector3 ChestGrip => transform.position + transform.forward * .44f + Vector3.up * 1.12f;
 
