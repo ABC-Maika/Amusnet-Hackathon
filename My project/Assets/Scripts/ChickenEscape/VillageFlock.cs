@@ -25,11 +25,14 @@ namespace Amusnet.ChickenEscape
 
         const float RallyDistance = 5f;
         const float TroughDistance = 3.2f;
-        const int StainLimit = 160;
+        const float DropInterval = .075f;
+        const float StainSpacing = .55f;
+        const int StainLimit = 4096;
+        // Unity sends both transform matrices for each instance with this material.
+        const int StainBatchSize = 511;
         const int MessCellLimit = 48;
 
         static readonly NavMeshQueryFilter VillageNavigation = new() { agentTypeID = 0, areaMask = NavMesh.AllAreas };
-        static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly Vector2[] VillageRoutes =
         {
             new(-7f, -70f), new(-4f, -86f), new(-34f, -73f), new(-38f, -45f), new(-22f, -47f),
@@ -41,17 +44,18 @@ namespace Amusnet.ChickenEscape
 
         readonly List<HenRun> hens = new();
         readonly List<Vector3> routes = new();
-        readonly List<Transform> stains = new();
+        readonly HashSet<Vector2Int> stainSites = new();
         readonly HashSet<Vector2Int> soiledCells = new();
+        readonly Matrix4x4[] stainTransforms = new Matrix4x4[StainLimit];
+        readonly Vector2Int[] stainCells = new Vector2Int[StainLimit];
         ButterflyController player;
         MessManager mess;
         NavMeshPath path;
         Mesh stainMesh;
-        MaterialPropertyBlock stainTint;
         ParticleSystem splashes;
         Vector3 feedCenter, start;
         bool guiding, sentToFeed, running;
-        int fedCount, nextStain;
+        int fedCount, stainCount, nextStain;
         float nextLead, nextTask;
         string task;
 
@@ -188,7 +192,6 @@ namespace Amusnet.ChickenEscape
                     bird.Meals++;
                     break;
                 case Route.Eating when Time.time >= bird.FeedUntil:
-                    bird.NextDrop = Time.time + 1.15f + index % 5 * .17f;
                     Travel(bird, routes[(index + (bird.Meals - 1) * 3) % routes.Count], Route.Roaming);
                     break;
                 case Route.Roaming when Arrived(bird):
@@ -196,10 +199,10 @@ namespace Amusnet.ChickenEscape
                     break;
             }
 
-            if (bird.Meals > 0 && speed > 1.4f && Time.time >= bird.NextDrop)
+            if (bird.Meals > 0 && Time.time >= bird.NextDrop)
             {
-                LeaveStain(bird.Hen.transform);
-                bird.NextDrop = Time.time + 1.25f + index % 6 * .20f;
+                DropMess(bird.Hen.transform);
+                bird.NextDrop = Time.time + DropInterval;
             }
 
             if (bird.Route is Route.ToTrough or Route.Roaming && bird.Corners == null && Time.time >= bird.RepathAt)
@@ -281,16 +284,22 @@ namespace Amusnet.ChickenEscape
                 GameHUD.Instance.SetFlockTask(text, showTrough ? trough : null);
         }
 
-        void LeaveStain(Transform hen)
+        void DropMess(Transform hen)
         {
+            if (stainMaterial)
+            {
+                if (!splashes) CreateDroppingsVisuals();
+                ScatterDroplets(hen);
+            }
+
             Vector3 behind = hen.position - hen.forward * .39f;
             if (!Physics.Raycast(behind + Vector3.up * .63f, Vector3.down, out var ground, 2.1f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return;
 
             // The village roads are drawn slightly above the terrain and have no collider.
             float surfaceOffset = ground.collider is TerrainCollider ? .12f : .028f;
-            PaintSplat(ground.point + ground.normal * surfaceOffset, ground.normal, hen.eulerAngles.y);
-            ScatterDroplets(hen);
+            if (stainMaterial)
+                PaintSplat(ground.point + ground.normal * surfaceOffset, ground.normal, hen.eulerAngles.y);
             var cell = new Vector2Int(Mathf.FloorToInt(ground.point.x / 5f), Mathf.FloorToInt(ground.point.z / 5f));
             if (mess && soiledCells.Count < MessCellLimit && soiledCells.Add(cell))
                 mess.AddMess(mess.Multiplied(1));
@@ -298,71 +307,59 @@ namespace Amusnet.ChickenEscape
 
         void PaintSplat(Vector3 point, Vector3 normal, float angle)
         {
-            if (!stainMaterial) return;
-            if (!stainMesh)
-            {
-                stainMesh = BuildStain();
-                stainTint = new MaterialPropertyBlock();
-            }
+            var cell = new Vector2Int(Mathf.FloorToInt(point.x / StainSpacing), Mathf.FloorToInt(point.z / StainSpacing));
+            if (!stainSites.Add(cell)) return;
+            if (stainCount == StainLimit) stainSites.Remove(stainCells[nextStain]);
+            else stainCount++;
 
-            Transform stain;
-            if (stains.Count < StainLimit)
-            {
-                var mark = new GameObject("Chicken mess");
-                stain = mark.transform;
-                stain.SetParent(transform, false);
-                mark.AddComponent<MeshFilter>().sharedMesh = stainMesh;
-                var renderer = mark.AddComponent<MeshRenderer>();
-                renderer.sharedMaterial = stainMaterial;
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-                stains.Add(stain);
-            }
-            else
-            {
-                stain = stains[nextStain];
-                nextStain = (nextStain + 1) % StainLimit;
-            }
-
-            stain.SetPositionAndRotation(point, Quaternion.FromToRotation(Vector3.up, normal) *
-                Quaternion.Euler(0f, angle, 0f));
+            var rotation = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0f, angle, 0f);
             float variation = Mathf.PerlinNoise(point.x * 3.3f, point.z * 7.5f);
-            stain.localScale = Vector3.one * Mathf.Lerp(.76f, 1.36f, variation);
-            stainTint.SetColor(BaseColor, Color.Lerp(new Color(.95f, .89f, .72f), new Color(.49f, .45f, .23f), variation));
-            stain.GetComponent<MeshRenderer>().SetPropertyBlock(stainTint);
+            stainCells[nextStain] = cell;
+            stainTransforms[nextStain] = Matrix4x4.TRS(point, rotation, Vector3.one * Mathf.Lerp(.85f, 1.3f, variation));
+            nextStain = (nextStain + 1) % StainLimit;
+        }
+
+        void LateUpdate()
+        {
+            if (stainCount == 0 || !SystemInfo.supportsInstancing) return;
+            var render = new RenderParams(stainMaterial) { shadowCastingMode = ShadowCastingMode.Off };
+            for (int i = 0; i < stainCount; i += StainBatchSize)
+                Graphics.RenderMeshInstanced(render, stainMesh, 0, stainTransforms, Mathf.Min(StainBatchSize, stainCount - i), i);
+        }
+
+        void CreateDroppingsVisuals()
+        {
+            stainMesh = BuildStain();
+            var source = new GameObject("Chicken splashes");
+            source.transform.SetParent(transform, false);
+            splashes = source.AddComponent<ParticleSystem>();
+            splashes.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = splashes.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.gravityModifier = 1.1f;
+            main.maxParticles = 512;
+            var emission = splashes.emission;
+            emission.enabled = false;
+            var renderer = source.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Mesh;
+            renderer.mesh = stainMesh;
+            renderer.sharedMaterial = stainMaterial;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            splashes.Play();
         }
 
         void ScatterDroplets(Transform hen)
         {
-            if (!stainMesh) return;
-            if (!splashes)
-            {
-                var source = new GameObject("Chicken splashes");
-                source.transform.SetParent(transform, false);
-                splashes = source.AddComponent<ParticleSystem>();
-                splashes.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                var main = splashes.main;
-                main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.gravityModifier = 1.2f;
-                main.maxParticles = 96;
-                var emission = splashes.emission;
-                emission.enabled = false;
-                var renderer = source.GetComponent<ParticleSystemRenderer>();
-                renderer.renderMode = ParticleSystemRenderMode.Mesh;
-                renderer.mesh = stainMesh;
-                renderer.sharedMaterial = stainMaterial;
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-                splashes.Play();
-            }
-
-            Vector3 tail = hen.position - hen.forward * .21f + Vector3.up * .28f;
-            for (int i = 0; i < 5; i++)
+            Vector3 tail = hen.position - hen.forward * .24f + Vector3.up * .25f;
+            for (int i = 0; i < 3; i++)
             {
                 var droplet = new ParticleSystem.EmitParams
                 {
                     position = tail,
-                    velocity = -hen.forward * (1.15f + i * .30f) + hen.right * ((i - 2) * .35f) + Vector3.up * (.54f + i * .10f),
-                    startSize = .13f + i % 3 * .036f,
-                    startLifetime = .25f + i % 3 * .025f
+                    velocity = -hen.forward * (1.15f + i * .54f) + hen.right * ((i - 1) * .36f) + Vector3.up * (.38f + i * .24f),
+                    rotation3D = new Vector3(24f + i * 42f, hen.eulerAngles.y, 17f * (i - 1)),
+                    startSize = .35f - i * .06f,
+                    startLifetime = .32f + i * .04f
                 };
                 splashes.Emit(droplet, 1);
             }
@@ -388,10 +385,10 @@ namespace Amusnet.ChickenEscape
                 }
             }
 
-            Blob(0f, 0f, .24f, .35f);
-            Blob(-.13f, -.38f, .07f, .14f);
-            Blob(.17f, -.53f, .054f, .09f);
-            Blob(.25f, -.16f, .045f, .077f);
+            Blob(0f, 0f, .32f, .49f);
+            Blob(-.21f, -.49f, .09f, .17f);
+            Blob(.18f, -.63f, .07f, .12f);
+            Blob(.31f, -.14f, .065f, .11f);
             var mesh = new Mesh { name = "Flock splatter" };
             mesh.SetVertices(vertices);
             mesh.SetTriangles(triangles, 0);

@@ -595917,7 +595917,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Amusnet.ChickenEscape.VillageFlock
   rallyPoint: {fileID: 999359899}
   trough: {fileID: 225865870}
-  stainMaterial: {fileID: -5772810324670189403, guid: a070386d0aa880278b5b58ad316f801d, type: 2}
+  stainMaterial: {fileID: 2100000, guid: 7dd1239f435a4cbb828982d259733385, type: 2}
 --- !u!4 &1738713491
 Transform:
   m_ObjectHideFlags: 0
