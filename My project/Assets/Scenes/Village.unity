@@ -158384,10 +158384,6 @@ PrefabInstance:
       propertyPath: m_Name
       value: ChickenEscapeYard
       objectReference: {fileID: 0}
-    - target: {fileID: 5652047305137309935, guid: f47293d91b904ad2f9d5741113275fbf, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
     - target: {fileID: 6568917689541394665, guid: f47293d91b904ad2f9d5741113275fbf, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
