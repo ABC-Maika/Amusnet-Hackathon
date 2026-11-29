@@ -170,6 +170,7 @@ public class GameHUD : MonoBehaviour
         activityPrompt = root.Q<Label>("activityPrompt");
         flockTask = root.Q<Label>("flockTask");
         flockMarker = root.Q<Label>("flockMarker");
+        SetFlockTask("", null); // hidden until the chickens task has something to say (empty, it shows as a white dot)
 
         settings = new SettingsPanel(settingsScreen);
         settings.BackClicked += CloseSettings;
