@@ -296893,6 +296893,10 @@ PrefabInstance:
       propertyPath: specialFlower
       value: 
       objectReference: {fileID: 37483947}
+    - target: {fileID: 100, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -351417,6 +351421,10 @@ PrefabInstance:
     - target: {fileID: 102, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
       propertyPath: useVillageFlower
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
