@@ -16,7 +16,7 @@ namespace Amusnet.Audio
         Wood, Branch, Gate, Metal, Bell, Ceramic, Cloth, Splash, Wet, Zap, Thunder,
         // Synthesized for the audio pass. Append new cues at the end: scripts store cues by number.
         Score, TaskDone, TierUp, Win, Boost, Pollen, Hide, Sparkle, Warning, Screech, Swish, Meteor,
-        Wind, Crickets, MusicVillage, MusicMenu
+        Wind, Crickets, MusicVillage, MusicMenu, MeteorImpact
     }
 
     public sealed class AudioManager : MonoBehaviour
