@@ -199,11 +199,8 @@ namespace Amusnet.ChickenEscape
 
             dog.Step(IsButterfly ? Vector2.zero : movement, keys?.leftShiftKey.isPressed == true, !IsButterfly, dragging);
             if (Current == Phase.Trust) butterfly.PerchAt(dog.Nose);
-            else
-            {
-                float lift = IsButterfly && keys != null ? (keys.spaceKey.isPressed ? 1f : 0f) - (keys.leftCtrlKey.isPressed ? 1f : 0f) : 0f;
-                butterfly.Step(IsButterfly ? movement : Vector2.zero, lift, IsButterfly, YardHeight, keys?.leftShiftKey.isPressed == true);
-            }
+            else butterfly.Step(IsButterfly ? movement : Vector2.zero, IsButterfly, YardHeight,
+                keys?.leftShiftKey.isPressed == true);
             if (dragging) DragLaundry();
 
             MoveFlock();
