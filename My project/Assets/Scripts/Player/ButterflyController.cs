@@ -95,6 +95,18 @@ public sealed class ButterflyController : MonoBehaviour
         }
     }
 
+    private void Start()
+    {
+        // Entered from the intro: start where the intro butterfly finished its flight, facing the same way.
+        var flow = GameFlow.Instance;
+        if (flow == null || !flow.HasIntroPose || motor == null) return;
+        motor.enabled = false;
+        transform.SetPositionAndRotation(flow.IntroPosition, Quaternion.Euler(0f, flow.IntroYaw, 0f));
+        motor.enabled = true;
+        yaw = flow.IntroYaw;
+        speed = settings != null ? settings.flightSpeed : 0f;
+    }
+
     private void Update()
     {
         if (InGoatCinematic) return;

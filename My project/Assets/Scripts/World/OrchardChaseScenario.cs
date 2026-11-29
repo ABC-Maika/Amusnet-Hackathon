@@ -86,6 +86,13 @@ namespace Amusnet.World
             orchardRoot = GameObject.Find("7 Orchard")?.transform;
             Vector3 centre = orchardRoot ? OrchardCentre() : transform.position;
             tree = orchardRoot ? NearestChild(orchardRoot, centre) : null;
+            // The picker stands on a ladder against this tree: the mutant goat (or TNT) must not flatten it.
+            if (tree)
+            {
+                foreach (var d in tree.GetComponentsInChildren<Amusnet.Mess.Destructible>(true)) d.Indestructible = true;
+                var parent = tree.GetComponentInParent<Amusnet.Mess.Destructible>();
+                if (parent && parent.transform != orchardRoot) parent.Indestructible = true;
+            }
             Vector3 treePos = tree ? tree.position : centre;
 
             cam = Camera.main;
@@ -118,6 +125,7 @@ namespace Amusnet.World
             }
 
             basket = ladder.Find("Apple Basket");
+            villager.localScale = Vector3.Scale(villager.localScale, new Vector3(1.12f, 1f, 1.10f));
             if (!villager.TryGetComponent<CapsuleCollider>(out _))
             {
                 var body = villager.gameObject.AddComponent<CapsuleCollider>();

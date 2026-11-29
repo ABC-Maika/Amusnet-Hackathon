@@ -49,6 +49,20 @@
                         <ui:VisualElement class="pbtn-wrap pbtn-wrap--secondary">
                             <ui:VisualElement class="pbtn-glow--outer" picking-mode="Ignore" />
                             <ui:VisualElement class="pbtn-glow--inner" picking-mode="Ignore" />
+                            <ui:Button name="pauseControlsButton" text="CONTROLS" class="pbtn pbtn--secondary" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="reveal delay-3" picking-mode="Ignore">
+                        <ui:VisualElement class="pbtn-wrap pbtn-wrap--secondary">
+                            <ui:VisualElement class="pbtn-glow--outer" picking-mode="Ignore" />
+                            <ui:VisualElement class="pbtn-glow--inner" picking-mode="Ignore" />
+                            <ui:Button name="pauseRestartButton" text="RESTART" class="pbtn pbtn--secondary" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="reveal delay-4" picking-mode="Ignore">
+                        <ui:VisualElement class="pbtn-wrap pbtn-wrap--secondary">
+                            <ui:VisualElement class="pbtn-glow--outer" picking-mode="Ignore" />
+                            <ui:VisualElement class="pbtn-glow--inner" picking-mode="Ignore" />
                             <ui:Button name="pauseSettingsButton" text="SETTINGS" class="pbtn pbtn--secondary" />
                         </ui:VisualElement>
                     </ui:VisualElement>
@@ -57,6 +71,21 @@
                             <ui:VisualElement class="pbtn-glow--inner" picking-mode="Ignore" />
                             <ui:Button name="pauseMenuButton" text="MAIN MENU" class="pbtn pbtn--ghost" />
                         </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="pauseControls" class="side-buttons" style="display: none;">
+                    <ui:VisualElement class="key-list">
+                        <ui:VisualElement class="key-row"><ui:Label text="W / S" class="key-chip" /><ui:Label text="Speed up / brake" class="key-action" /></ui:VisualElement>
+                        <ui:VisualElement class="key-row"><ui:Label text="A / D" class="key-chip" /><ui:Label text="Turn" class="key-action" /></ui:VisualElement>
+                        <ui:VisualElement class="key-row"><ui:Label text="Mouse" class="key-chip" /><ui:Label text="Climb / dive, look" class="key-action" /></ui:VisualElement>
+                        <ui:VisualElement class="key-row"><ui:Label text="Shift" class="key-chip" /><ui:Label text="Boost" class="key-action" /></ui:VisualElement>
+                        <ui:VisualElement class="key-row"><ui:Label text="Space" class="key-chip" /><ui:Label text="Pollen" class="key-action" /></ui:VisualElement>
+                        <ui:VisualElement class="key-row"><ui:Label text="E" class="key-chip" /><ui:Label text="Interact" class="key-action" /></ui:VisualElement>
+                        <ui:VisualElement class="key-row"><ui:Label text="Esc" class="key-chip" /><ui:Label text="Pause" class="key-action" /></ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="pbtn-wrap pbtn-wrap--ghost">
+                        <ui:VisualElement class="pbtn-glow--inner" picking-mode="Ignore" />
+                        <ui:Button name="pauseControlsBack" text="BACK" class="pbtn pbtn--ghost" />
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
