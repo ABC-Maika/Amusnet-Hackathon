@@ -60,7 +60,7 @@ namespace Amusnet.World
         void Begin(Vector3 fallPoint)
         {
             active = this;
-            var go = GameObject.Find("Fountain");
+            var go = GameObject.Find("Fountain") ?? GameObject.Find("Village Fountain"); // the Village has the prefab version
             fountain = go ? go.transform : null;
             from = fallPoint;
             basin = fountain ? fountain.Find("Basin") : null;
@@ -399,6 +399,18 @@ namespace Amusnet.World
                     h.AddComponent<MeshRenderer>().sharedMaterial = mr.sharedMaterial;
                 }
                 part.gameObject.SetActive(false);
+            }
+
+            if (halves[0].childCount == 0)
+            {
+                // The fountain prefab has no named basin parts to halve: it sinks into the opening ground instead.
+                Vector3 rest = fountain.position;
+                for (float t = 0f; t < 3f; t += Time.deltaTime)
+                {
+                    fountain.position = rest + Vector3.down * (1.2f * Mathf.SmoothStep(0f, 1f, t / 3f));
+                    yield return null;
+                }
+                yield break;
             }
 
             Vector3[] start = { halves[0].position, halves[1].position };
