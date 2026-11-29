@@ -185,9 +185,14 @@ public class GameHUD : MonoBehaviour
             OpenSettings(() => UIAnim.SetShown(pauseScreen, flow.Current == GameFlow.State.Paused));
         };
         root.Q<Button>("pauseMenuButton").clicked += () => Leave(flow.QuitToMenu);
+        pauseButtons = root.Q("pauseScreen").Q(className: "side-buttons");
+        pauseControls = root.Q("pauseControls");
+        root.Q<Button>("pauseControlsButton").clicked += () => ShowPauseControls(true);
+        root.Q<Button>("pauseControlsBack").clicked += () => ShowPauseControls(false);
+        root.Q<Button>("pauseRestartButton").clicked += () => Leave(flow.Restart);
         root.Q<Button>("winRestartButton").clicked += () => Leave(flow.Restart);
         root.Q<Button>("winMenuButton").clicked += () => Leave(flow.QuitToMenu);
-        root.Q<Button>("loseRestartButton").clicked += () => Leave(flow.Restart);
+        root.Q<Button>("loseRestartButton").clicked += () => ContinueRun(flow);
         root.Q<Button>("loseMenuButton").clicked += () => Leave(flow.QuitToMenu);
 
         UIAnim.Loop(root.Q(className: "mess-shine"), "mess-shine--b");
@@ -218,6 +223,7 @@ public class GameHUD : MonoBehaviour
         bool back = flow.Current == GameFlow.State.Paused && Gamepad.current?.buttonEast.wasPressedThisFrame == true;
         if (leaving || flow.ActivityActive || !(toggle || back)) return;
         if (settingsScreen.ClassListContains("is-shown")) settings.Back();
+        else if (pauseControls != null && pauseControls.style.display == DisplayStyle.Flex) ShowPauseControls(false);
         else if (flow.Current is GameFlow.State.Playing or GameFlow.State.Paused) flow.TogglePause();
     }
 
@@ -231,15 +237,25 @@ public class GameHUD : MonoBehaviour
         WastedEffect.Set(state == GameFlow.State.Lost);
     }
 
+    VisualElement pauseButtons, pauseControls;
+
+    void ShowPauseControls(bool controls)
+    {
+        AudioManager.Tap();
+        pauseButtons.style.display = controls ? DisplayStyle.None : DisplayStyle.Flex;
+        pauseControls.style.display = controls ? DisplayStyle.Flex : DisplayStyle.None;
+    }
+
     void ShowPause(bool shown)
     {
-        if (!canvasPauseMenu)
+        if (pauseControls != null && !shown)
         {
-            UIAnim.SetShown(pauseScreen, shown);
-            return;
+            pauseButtons.style.display = DisplayStyle.Flex;
+            pauseControls.style.display = DisplayStyle.None;
         }
-        canvasPauseMenu.SetActive(shown);
-        if (shown && resumeSelection) resumeSelection.Select();
+        // Always the UI Toolkit pause screen (same look as the main menu); the old canvas menu stays hidden.
+        if (canvasPauseMenu) canvasPauseMenu.SetActive(false);
+        UIAnim.SetShown(pauseScreen, shown);
     }
 
     public void ResumeFromPause()
@@ -300,6 +316,21 @@ public class GameHUD : MonoBehaviour
     }
 
     /// <summary>Fades to white, then changes scene.</summary>
+    // Continue after a death: fade out, respawn under the cover, fade back in. The scene stays loaded.
+    void ContinueRun(GameFlow flow)
+    {
+        if (leaving) return;
+        leaving = true;
+        AudioManager.Tap();
+        UIAnim.Cover(fade, true);
+        fade.schedule.Execute(() =>
+        {
+            flow.Continue();
+            UIAnim.Cover(fade, false);
+            leaving = false;
+        }).ExecuteLater(UIAnim.CoverMs + 50);
+    }
+
     void Leave(Action loadScene)
     {
         if (leaving) return;

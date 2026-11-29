@@ -38,6 +38,9 @@ namespace Amusnet.World
         private Phase phase;
         private Garment target;
         private Vector3 home;
+        private Terrain walkingTerrain;
+        // The village's rendered road sits up to .07 m above the terrain.
+        private const float RoadClearance = .085f;
         private Vector3 approach;
         private Vector3 dropStart;
         private Quaternion homeRotation;
@@ -130,14 +133,41 @@ namespace Amusnet.World
         {
             motion = new GoatMotion(goat ? goat.Find("Body") : null, head, legs);
             if (head) headRenderers = head.GetComponentsInChildren<Renderer>();
+            if (goat && TryFindWalkingTerrain())
+                goat.position = PlaceOnGround(goat.position);
             if (Amusnet.World.EndingProgress.IsDone(Amusnet.World.EndingProgress.Goat)) enabled = false; // finished before (saved)
             if (!pollen) return; // resolved later from the player (UsePlayerPollen)
             home = goat.position;
             homeRotation = goat.rotation;
+            if (!pollen) return; // resolved later from the player (UsePlayerPollen)
             particles = new ParticleSystem.Particle[pollen.main.maxParticles];
             var drift = pollen.velocityOverLifetime;
             drift.enabled = true;
             drift.space = ParticleSystemSimulationSpace.World;
+        }
+
+        private bool TryFindWalkingTerrain()
+        {
+            foreach (Terrain terrain in Terrain.activeTerrains)
+            {
+                if (terrain.gameObject.scene != goat.gameObject.scene) continue;
+                Vector3 local = goat.position - terrain.transform.position;
+                Vector3 size = terrain.terrainData.size;
+                if (local.x < 0f || local.x > size.x || local.z < 0f || local.z > size.z) continue;
+                walkingTerrain = terrain;
+                return true;
+            }
+            return false;
+        }
+
+        private Vector3 PlaceOnGround(Vector3 position)
+        {
+            if (!walkingTerrain) return position;
+            Vector3 local = position - walkingTerrain.transform.position;
+            Vector3 size = walkingTerrain.terrainData.size;
+            if (local.x < 0f || local.x > size.x || local.z < 0f || local.z > size.z) return position;
+            position.y = walkingTerrain.SampleHeight(position) + walkingTerrain.transform.position.y + RoadClearance;
+            return position;
         }
 
         // In the game the map's preview butterfly (and its pollen) is switched off: use the player's pollen.
@@ -360,11 +390,12 @@ namespace Amusnet.World
 
         private bool WalkTo(Vector3 destination, bool backwards = false)
         {
+            bool mutant = phase == Phase.MutantPatrol;
+            if (!mutant && walkingTerrain) destination.y = goat.position.y;
             Vector3 offset = destination - goat.position;
             if (offset.sqrMagnitude < 0.005f)
                 return true;
 
-            bool mutant = phase == Phase.MutantPatrol;
             Vector3 start = goat.position;
             Quaternion rotation = Quaternion.RotateTowards(goat.rotation,
                 Quaternion.LookRotation(backwards ? -offset : offset), (mutant ? 110f : 420f) * Time.deltaTime);
@@ -379,8 +410,9 @@ namespace Amusnet.World
             }
 
             goat.rotation = rotation;
-            goat.position = Vector3.MoveTowards(start, destination, 2f * Time.deltaTime);
-            travel = Vector3.Distance(start, goat.position) * (backwards ? -1f : 1f);
+            Vector3 nextPosition = Vector3.MoveTowards(start, destination, 2f * Time.deltaTime);
+            goat.position = PlaceOnGround(nextPosition);
+            travel = (nextPosition - start).magnitude * (backwards ? -1f : 1f);
             return false;
         }
 

@@ -30,7 +30,8 @@ namespace Amusnet.Mess
         [SerializeField] private Transform[] cargo;
         [SerializeField] private Vector3 swimTo = Vector3.forward;     // direction of the nearest bank
         [SerializeField] private Destructible bridge;                  // the bridge the hull would hit
-        [SerializeField] private float slowReach = 10f;                // time slows this close to the rope
+        [SerializeField, HideInInspector] private float slowReach = 10f; // legacy, unused (scenes still serialize it)
+        private const float SlowRadius = 2.5f;                         // time slows only right at the rope (about one guide ring)
         [SerializeField] private float exitX = 105f;                   // with the bridge gone the boat sails on and leaves the map here
         [SerializeField] private float lullSeconds = 60f;              // villagers stay away this long after a boat escapes
 
@@ -100,7 +101,7 @@ namespace Amusnet.Mess
         private bool CanCut => !drifting && locked == 0f && isActiveAndEnabled && player &&
             (player.position - boat.position).sqrMagnitude < cutReach * cutReach;
         private bool NearRope => !drifting && locked == 0f && isActiveAndEnabled && player &&
-            (player.position - CutPoint).sqrMagnitude < slowReach * slowReach;
+            (player.position - CutPoint).sqrMagnitude < SlowRadius * SlowRadius;
 
         private void Update()
         {

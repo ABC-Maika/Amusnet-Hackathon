@@ -28,6 +28,8 @@ namespace Amusnet.Mess
 
         public Kind Type => kind;
         public bool IsDestroyed { get; private set; }
+        /// <summary>When set, goat stomps and TNT blasts leave this one standing (e.g. the orchard picker's tree).</summary>
+        public bool Indestructible { get; set; }
         public Bounds Bounds => bounds;
         public static IReadOnlyList<Destructible> All => all;
 
@@ -61,7 +63,7 @@ namespace Amusnet.Mess
         {
             foreach (var d in all.ToArray())
             {
-                if (!d || d.IsDestroyed || !d.gameObject.activeInHierarchy) continue; // hidden (burned down): nothing to blow up
+                if (!d || d.IsDestroyed || d.Indestructible || !d.gameObject.activeInHierarchy) continue; // hidden (burned down): nothing to blow up
                 // Big things (bridges, houses) feel the blast across their whole footprint.
                 if ((d.bounds.ClosestPoint(origin) - origin).sqrMagnitude <= radius * radius) d.Collapse(origin, power);
             }
@@ -72,7 +74,7 @@ namespace Amusnet.Mess
             for (int i = all.Count - 1; i >= 0; i--)
             {
                 var target = all[i];
-                if (!target || target.IsDestroyed || target.kind == Kind.House ||
+                if (!target || target.IsDestroyed || target.Indestructible || target.kind == Kind.House || target.kind == Kind.Bridge ||
                     !target.gameObject.activeInHierarchy || target.gameObject.scene != scene)
                     continue;
 

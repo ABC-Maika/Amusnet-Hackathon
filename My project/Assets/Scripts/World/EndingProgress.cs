@@ -1,38 +1,32 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Amusnet.World
 {
     /// <summary>
-    /// Remembers which endings the player has already finished (stored in PlayerPrefs, so it survives restarts).
-    /// A finished ending stays marked as done and its scenario will not trigger again.
+    /// Remembers which endings the player has finished in the current run. A finished ending stays done and
+    /// its scenario will not trigger again, also after a death (the run continues in the same scene).
+    /// Kept in memory only: quitting to the menu, restarting or closing the game starts over (GameFlow clears it).
     /// </summary>
     public static class EndingProgress
     {
         public const string Tsunami = "tsunami", Meteor = "meteor", Fire = "fire", Earthquake = "earthquake",
             Goat = "goat", Chickens = "chickens";
 
-        static string Key(string id) => "ending.done." + id;
+        static readonly HashSet<string> done = new();
+        static readonly HashSet<string> tasksDone = new();
 
-        public static bool IsDone(string id) => PlayerPrefs.GetInt(Key(id), 0) == 1;
+        // Domain reload is off in this project: start each Play Mode session empty.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { done.Clear(); tasksDone.Clear(); }
 
-        public static void MarkDone(string id)
-        {
-            if (IsDone(id)) return;
-            PlayerPrefs.SetInt(Key(id), 1);
-            PlayerPrefs.Save();
-        }
+        public static bool IsDone(string id) => done.Contains(id);
 
-        const string TasksKey = "ending.tasks.done";
+        public static void MarkDone(string id) => done.Add(id);
 
-        public static bool IsTaskDone(string id) => (";" + PlayerPrefs.GetString(TasksKey, "") + ";").Contains(";" + id + ";");
+        public static bool IsTaskDone(string id) => tasksDone.Contains(id);
 
-        public static void MarkTaskDone(string id)
-        {
-            if (IsTaskDone(id)) return;
-            string s = PlayerPrefs.GetString(TasksKey, "");
-            PlayerPrefs.SetString(TasksKey, s.Length == 0 ? id : s + ";" + id);
-            PlayerPrefs.Save();
-        }
+        public static void MarkTaskDone(string id) => tasksDone.Add(id);
 
         /// <summary>Tsunami needs the four small endings first; the meteor is the grand finale after everything else.</summary>
         public static bool Unlocked(string id)
@@ -43,12 +37,6 @@ namespace Amusnet.World
             return true;
         }
 
-        public static void ResetAll()
-        {
-            PlayerPrefs.DeleteKey(TasksKey);
-            foreach (var id in new[] { Tsunami, Meteor, Fire, Earthquake, Goat, Chickens })
-                PlayerPrefs.DeleteKey(Key(id));
-            PlayerPrefs.Save();
-        }
+        public static void ResetAll() { done.Clear(); tasksDone.Clear(); }
     }
 }

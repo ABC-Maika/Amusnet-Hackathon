@@ -19,6 +19,7 @@ public sealed class NatureSpots : MonoBehaviour
     [Header("Which map objects (name prefixes)")]
     [SerializeField] string[] treePrefixes = { "Tree_", "Pine Tree_" };
     [SerializeField] string[] flowerPrefixes = { "Flower_" };
+    [SerializeField, Range(0f, 1f), Tooltip("Share of the map's flowers hidden, so the meadows are less crowded.")] float flowerThinning = 0.4f;
     [SerializeField, Range(0f, 1f)] float boostShare = 0.35f;
 
     [Header("Speed boost")]
@@ -80,6 +81,8 @@ public sealed class NatureSpots : MonoBehaviour
             {
                 bool tree = Matches(t.name, treePrefixes), flower = !tree && Matches(t.name, flowerPrefixes);
                 if (!tree && !flower) continue;
+                if (flower && !t.gameObject.activeInHierarchy) continue; // already thinned out
+                if (flower && ThinOut(t)) continue;
                 if (t.parent != null && (Matches(t.parent.name, treePrefixes) || Matches(t.parent.name, flowerPrefixes))) continue;
                 if (!TryBounds(t, out var b)) continue;
 
@@ -113,6 +116,17 @@ public sealed class NatureSpots : MonoBehaviour
             markers[k] = new List<ParticleSystem>();
             for (int i = 0; i < markersPerKind; i++) markers[k].Add(MakeMarker(k));
         }
+    }
+
+    // Fixed per flower (from its position), so the same ones vanish every run. Quest flowers (with scripts on them) stay.
+    bool ThinOut(Transform t)
+    {
+        if (flowerThinning <= 0f || t.GetComponentInChildren<MonoBehaviour>(true) != null) return false;
+        var p = t.position;
+        float h = Mathf.Abs(Mathf.Sin(p.x * 12.9898f + p.z * 78.233f) * 43758.5453f) % 1f;
+        if (h >= flowerThinning) return false;
+        t.gameObject.SetActive(false);
+        return true;
     }
 
     static bool Matches(string name, string[] prefixes)

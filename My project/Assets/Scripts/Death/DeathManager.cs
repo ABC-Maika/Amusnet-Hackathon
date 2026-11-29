@@ -54,15 +54,20 @@ namespace Butterfly.Death
         public bool IsDying { get; private set; }
         /// <summary>While true, Die() is ignored (e.g. during a cutscene).</summary>
         public static bool Invulnerable { get; set; }
+        /// <summary>Invulnerable, or in the few seconds of grace after a respawn.</summary>
+        public static bool Protected => Invulnerable || Time.time < graceUntil;
+        static float graceUntil;
+        const float RespawnGrace = 3f;
 
         // Enter Play Mode without a domain reload keeps statics.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Instance = null; DeathStarted = null; Pooped = null; ScoreAwarded = null; DeathFinished = null; Invulnerable = false; }
+        static void ResetStatics() { Instance = null; DeathStarted = null; Pooped = null; ScoreAwarded = null; DeathFinished = null; Invulnerable = false; graceUntil = 0f; }
 
         void Awake()
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
+            graceUntil = 0f;
             Invulnerable = false; // a cutscene cut short by Restart must not leave the next run immortal
         }
 
@@ -74,7 +79,7 @@ namespace Butterfly.Death
         /// <summary>Entry point for every killer.</summary>
         public void Die(DeathCause cause, GameObject butterfly)
         {
-            if (IsDying || Invulnerable || cause == null || butterfly == null) return;
+            if (IsDying || Protected || cause == null || butterfly == null) return;
             // No deaths on the menu, while paused, during the win cinematic or after the run has ended.
             if (GameFlow.Instance != null && !GameFlow.Instance.IsRunning) return;
             StartCoroutine(Sequence(cause, butterfly));
@@ -118,6 +123,37 @@ namespace Butterfly.Death
             DeathFinished?.Invoke();
             onDeathFinished?.Invoke();
             IsDying = false;
+        }
+
+        /// <summary>
+        /// After the game-over screen's Continue: the butterfly comes back to life where the run started and the
+        /// camera returns to it. Everything else in the world (score, wrecked props, finished endings) stays as it is.
+        /// </summary>
+        public void Revive()
+        {
+            StopAllCoroutines();
+            IsDying = false;
+
+            var flight = FindFirstObjectByType<ButterflyController>(FindObjectsInactive.Include);
+            if (flight)
+            {
+                Vector3 spawn = flight.SpawnPosition;
+                spawn.y = Amusnet.World.BeaverFinale.DryHeightAt(spawn);
+                flight.Revive(spawn);
+            }
+
+            var cam = Camera.main;
+            if (cam)
+            {
+                foreach (var dc in cam.GetComponents<DeathCamera>()) Destroy(dc);
+                if (cam.TryGetComponent(out Unity.Cinemachine.CinemachineBrain brain)) brain.enabled = true;
+            }
+            // Cut straight back to the butterfly instead of blending from wherever the death camera was.
+            foreach (var vcam in FindObjectsByType<Unity.Cinemachine.CinemachineVirtualCameraBase>(FindObjectsSortMode.None))
+                vcam.PreviousStateIsValid = false;
+
+            if (PredatorMeter.Instance) PredatorMeter.Instance.ResetMeter();
+            graceUntil = Time.time + RespawnGrace;
         }
 
         // ---------- bird, frog, fish ----------

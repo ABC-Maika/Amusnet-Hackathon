@@ -577,9 +577,49 @@ namespace Amusnet.World
                 foreach (Transform hoof in hooves)
                     if (hoof && TryGetOriginalGroundHeight(hoof.position, out float underHoof))
                         height = Mathf.Max(height, underHoof);
+            // Low props the terrain doesn't know about (log stacks, planks) are walked over, not sunk into.
+            float stepTop = height + 3f;
+            var hits = Physics.RaycastAll(new Vector3(position.x, stepTop + 1f, position.z), Vector3.down,
+                1f + 3f + 0.5f, ~0, QueryTriggerInteraction.Ignore);
+            foreach (RaycastHit hit in hits)
+            {
+                if (hit.transform.IsChildOf(goat) || hit.collider is TerrainCollider || hit.collider.GetComponentInParent<Destructible>())
+                    continue;
+                if (hit.point.y > height && hit.point.y <= stepTop)
+                    height = hit.point.y;
+            }
+            // Flat pads/slabs without colliders: walk on top of any low renderer whose footprint covers the goat.
+            foreach (Bounds pad in LowPads())
+            {
+                if (position.x < pad.min.x || position.x > pad.max.x || position.z < pad.min.z || position.z > pad.max.z)
+                    continue;
+                float top = pad.max.y;
+                if (top > height && top <= stepTop)
+                    height = top;
+            }
             // Ease the height so stepping onto a ledge or crater lip doesn't snap the goat.
             float y = Mathf.Abs(height - position.y) > 3f ? height : Mathf.MoveTowards(position.y, height, 8f * Time.deltaTime);
             goat.position = new Vector3(position.x, Mathf.Max(y, height - 0.05f), position.z);
+        }
+
+        private List<Bounds> lowPads;
+
+        private List<Bounds> LowPads()
+        {
+            if (lowPads != null)
+                return lowPads;
+            lowPads = new List<Bounds>();
+            foreach (Renderer r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy || r is ParticleSystemRenderer || r is SkinnedMeshRenderer
+                    || r is TrailRenderer || r is LineRenderer || r.transform.IsChildOf(goat) || r.GetComponentInParent<Destructible>()
+                    || r.gameObject.scene != gameObject.scene)
+                    continue;
+                Bounds b = r.bounds;
+                if (b.size.y <= 3f && b.size.x >= 2f && b.size.z >= 2f && b.size.y < Mathf.Min(b.size.x, b.size.z))
+                    lowPads.Add(b);
+            }
+            return lowPads;
         }
 
         internal void StampSteps(int planted)
