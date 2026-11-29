@@ -198,8 +198,8 @@ namespace Amusnet.ChickenEscape
             if (Current == Phase.Trust) butterfly.PerchAt(dog.Nose);
             else
             {
-                float lift = IsButterfly && keys != null ? (keys.spaceKey.isPressed ? 1f : 0f) - (keys.leftShiftKey.isPressed ? 1f : 0f) : 0f;
-                butterfly.Step(IsButterfly ? movement : Vector2.zero, lift, IsButterfly, YardHeight);
+                float lift = IsButterfly && keys != null ? (keys.spaceKey.isPressed ? 1f : 0f) - (keys.leftCtrlKey.isPressed ? 1f : 0f) : 0f;
+                butterfly.Step(IsButterfly ? movement : Vector2.zero, lift, IsButterfly, YardHeight, keys?.leftShiftKey.isPressed == true);
             }
             if (dragging) DragLaundry();
 
@@ -234,6 +234,7 @@ namespace Amusnet.ChickenEscape
                 (keys.dKey.isPressed || keys.rightArrowKey.isPressed ? 1 : 0) - (keys.aKey.isPressed || keys.leftArrowKey.isPressed ? 1 : 0),
                 (keys.wKey.isPressed || keys.upArrowKey.isPressed ? 1 : 0) - (keys.sKey.isPressed || keys.downArrowKey.isPressed ? 1 : 0));
             input = Vector2.ClampMagnitude(input, 1f);
+            if (IsButterfly) return input; // butterfly steers: A/D turn, W/S throttle
             Vector3 worldInput = YardVector(new Vector3(input.x, 0f, input.y));
             return new Vector2(worldInput.x, worldInput.z);
         }
@@ -391,7 +392,7 @@ namespace Amusnet.ChickenEscape
         static bool WithinExit(BoxCollider exit, Vector3 point)
         {
             Vector3 local = exit.transform.InverseTransformPoint(point) - exit.center;
-            Vector3 half = exit.size * .5f;
+            Vector3 half = exit.size * .5f + new Vector3(.55f, 0f, .55f); // hens repel each other; don't make them squeeze in one by one
             return Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.y) <= half.y && Mathf.Abs(local.z) <= half.z;
         }
 

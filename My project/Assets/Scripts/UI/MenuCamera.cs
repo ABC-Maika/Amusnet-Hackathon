@@ -60,24 +60,27 @@ public class MenuCamera : MonoBehaviour
     }
 
     /// <summary>Blends down to the player's camera, then calls <paramref name="onArrived"/>.</summary>
-    public void FlyToPlayer(Action onArrived)
+    public void FlyToPlayer(Action onArrived, bool cut = false)
     {
         if (gameplayCamera == null || flying)
         {
             onArrived?.Invoke();
             return;
         }
-        StartCoroutine(Fly(onArrived));
+        StartCoroutine(Fly(onArrived, cut));
     }
 
-    IEnumerator Fly(Action onArrived)
+    IEnumerator Fly(Action onArrived, bool cut)
     {
         flying = true;
+        float duration = cut ? 0f : flyDuration;
         var brain = Camera.main != null ? Camera.main.GetComponent<CinemachineBrain>() : null;
         if (brain != null)
-            brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, flyDuration);
+            brain.DefaultBlend = cut
+                ? new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.Cut, 0f)
+                : new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, flyDuration);
         gameplayCamera.gameObject.SetActive(true);
-        yield return new WaitForSecondsRealtime(flyDuration);
+        yield return new WaitForSecondsRealtime(duration);
         HandOver();
         onArrived?.Invoke();
     }

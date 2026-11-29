@@ -233,13 +233,9 @@ public class GameHUD : MonoBehaviour
 
     void ShowPause(bool shown)
     {
-        if (!canvasPauseMenu)
-        {
-            UIAnim.SetShown(pauseScreen, shown);
-            return;
-        }
-        canvasPauseMenu.SetActive(shown);
-        if (shown && resumeSelection) resumeSelection.Select();
+        // Always the UI Toolkit pause screen (same look as the main menu); the old canvas menu stays hidden.
+        if (canvasPauseMenu) canvasPauseMenu.SetActive(false);
+        UIAnim.SetShown(pauseScreen, shown);
     }
 
     public void ResumeFromPause()

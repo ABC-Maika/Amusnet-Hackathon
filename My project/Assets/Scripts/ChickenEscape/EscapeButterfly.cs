@@ -15,6 +15,7 @@ namespace Amusnet.ChickenEscape
         static readonly int FlapRate = Animator.StringToHash("FlightFlapRate");
         CharacterController motor;
         Vector3 motion;
+        float speed;
         float takeoff;
 
         void Awake() => motor = GetComponent<CharacterController>();
@@ -28,6 +29,7 @@ namespace Amusnet.ChickenEscape
         public void PerchAt(Vector3 point)
         {
             motion = Vector3.zero;
+            speed = 0f;
             Vector3 offset = point - transform.position;
             motor.Move(Vector3.ClampMagnitude(offset, 6f * Time.deltaTime));
             bool landing = offset.sqrMagnitude > .025f;
@@ -35,7 +37,8 @@ namespace Amusnet.ChickenEscape
             wings.SetInteger(FlightPose, landing ? 2 : 0);
         }
 
-        public void Step(Vector2 input, float climb, bool controlled, float yardHeight)
+        // steer: x turns (A/D), y is throttle (W forward, S brake) - same scheme as the main-game butterfly.
+        public void Step(Vector2 steer, float climb, bool controlled, float yardHeight, bool boost = false)
         {
             float floor = yardHeight + .58f;
             if (Physics.Raycast(transform.position + Vector3.up * .28f, Vector3.down, out var ground, 5f,
@@ -44,19 +47,26 @@ namespace Amusnet.ChickenEscape
             float lift = controlled ? climb * 2.85f : Mathf.Clamp((floor - transform.position.y) * 5f, -2.8f, 2.4f);
             float ceiling = yardHeight + 3.65f;
             float height = Mathf.Clamp(transform.position.y + lift * Time.deltaTime, floor - .13f, Mathf.Max(floor, ceiling));
-            Vector3 desired = new Vector3(input.x * 5.8f, 0f, input.y * 5.8f);
-            motion = Vector3.MoveTowards(motion, desired, (controlled ? 25f : 15f) * Time.deltaTime);
+            float cap = boost ? 8.6f : 5.8f;
+            if (controlled)
+            {
+                transform.Rotate(0f, steer.x * 125f * Time.deltaTime, 0f, Space.World);
+                float target = Mathf.Max(0f, steer.y) * cap;
+                float rate = steer.y < -.01f ? 16f : steer.y > .01f ? 14f : 6f;
+                speed = Mathf.MoveTowards(speed, target, rate * Time.deltaTime);
+            }
+            else speed = Mathf.MoveTowards(speed, 0f, 15f * Time.deltaTime);
+            motion = transform.forward * speed;
             motor.Move(motion * Time.deltaTime + Vector3.up * (height - transform.position.y));
-            if (motion.sqrMagnitude > .015f)
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(motion), 960f * Time.deltaTime);
 
             bool flying = controlled || Mathf.Abs(height - floor) > .12f;
             wings.SetBool(Flapping, flying);
             wings.SetInteger(FlightPose, controlled && Time.time < takeoff ? 1 : flying ? 2 : 0);
             wings.SetFloat(LegPose, Mathf.InverseLerp(-2.7f, 2.7f, lift), .12f, Time.deltaTime);
             wings.SetFloat(FlapRate, flying ? 1.13f : .85f, .12f, Time.deltaTime);
-            float bank = Vector3.Dot(new Vector3(input.x,0f,input.y), transform.right) * -22f;
-            model.localRotation = Quaternion.Slerp(model.localRotation, Quaternion.Euler(-lift * 8f,0f,bank),
+            // The model's head points along -Z, so turn it 180 degrees to fly nose-first.
+            float bank = controlled ? -steer.x * 22f : 0f;
+            model.localRotation = Quaternion.Slerp(model.localRotation, Quaternion.Euler(lift * 8f, 180f, bank),
                 1f - Mathf.Exp(-10f * Time.deltaTime));
         }
 

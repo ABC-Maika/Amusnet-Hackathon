@@ -38,12 +38,29 @@ public class GameFlow : MonoBehaviour
     /// <summary>True when this scene was just loaded by <see cref="EnterGame"/> (the menu and intro are done).</summary>
     public bool Arriving { get; private set; }
 
+    // Where the intro's butterfly ended its flight; the player starts here so the story flows into play.
+    static bool hasIntroPose;
+    static Vector3 introPosition;
+    static float introYaw;
+    /// <summary>Set when this scene was entered straight from the intro: the player's start position and heading (world yaw, degrees).</summary>
+    public bool HasIntroPose { get; private set; }
+    public Vector3 IntroPosition { get; private set; }
+    public float IntroYaw { get; private set; }
+
+    public static void SetIntroPose(Vector3 position, float yaw)
+    {
+        hasIntroPose = true;
+        introPosition = position;
+        introYaw = yaw;
+    }
+
     // Domain reload is off in this project, so statics must be reset for each Play Mode session.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
         skipMenu = false;
         arriving = false;
+        hasIntroPose = false;
         Instance = null;
     }
 
@@ -52,6 +69,10 @@ public class GameFlow : MonoBehaviour
         Instance = this;
         Current = skipMenu ? State.Playing : State.Menu;
         Arriving = arriving && !skipMenu;
+        HasIntroPose = Arriving && hasIntroPose;
+        IntroPosition = introPosition;
+        IntroYaw = introYaw;
+        hasIntroPose = false;
         skipMenu = false;
         arriving = false;
         Time.timeScale = 1f;

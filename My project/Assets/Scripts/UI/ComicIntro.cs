@@ -236,7 +236,7 @@ public sealed class ComicIntro : MonoBehaviour
         shots[current].dialogue.gameObject.SetActive(false);
         current = index;
         openedAt = Time.unscaledTime;
-        shots[current].dialogue.alpha = 0f;
+        shots[current].dialogue.alpha = 1f;
         shots[current].dialogue.gameObject.SetActive(true);
         SetCurtain(0f);
         bool last = current == shots.Length - 1;
@@ -280,8 +280,6 @@ public sealed class ComicIntro : MonoBehaviour
         monarch.rotation = turning * Quaternion.Euler(0f, 0f, Mathf.Sin(turn * Mathf.PI) * 35f);
         if (monarchAnimator) monarchAnimator.SetFloat("FlightFlapRate", 1f + .65f * flight);
 
-        shot.dialogue.alpha = Mathf.SmoothStep(0f, 1f, (age - .33f) / .42f)
-            * (1f - Mathf.SmoothStep(0f, 1f, (age - shot.duration + .25f) / .25f));
     }
 
     public void BeginFlight()
@@ -304,16 +302,21 @@ public sealed class ComicIntro : MonoBehaviour
             yield return null;
         }
 
-        for (float t = 0f; t < .45f; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < .8f; t += Time.unscaledDeltaTime)
         {
             PoseShot(end + t);
-            SetCurtain(Mathf.SmoothStep(0f, 1f, t / .45f));
+            SetCurtain(Mathf.SmoothStep(0f, 1f, t / .8f));
             yield return null;
         }
 
         // Black: load the game scene, which fades in from black with the swoop down to the player.
         SetCurtain(1f);
         cutsceneCamera.enabled = false;
+        // The player picks up exactly where the butterfly ended, flying the same way (toward the fountain).
+        Vector3 heading = flightExit.position - takeoffArc.position;
+        heading.y = 0f;
+        if (heading.sqrMagnitude > .0001f)
+            GameFlow.SetIntroPose(flightExit.position, Quaternion.LookRotation(heading).eulerAngles.y);
         RestoreVillage();
         GameFlow.EnterGame();
     }
