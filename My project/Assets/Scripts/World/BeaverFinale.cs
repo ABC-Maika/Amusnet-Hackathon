@@ -221,8 +221,6 @@ namespace Amusnet.World
             // Only a bridge blown up during live play opens the border, not one the meteor ending flattens.
             var flow = GameFlow.Instance;
             if (flow != null && (flow.Current != GameFlow.State.Playing || flow.WinPending)) return;
-            // The tsunami is the last of the small endings: the dam holds until fire, earthquake, goat and chickens are done.
-            if (d.Type == Destructible.Kind.Bridge && !EndingProgress.Unlocked(EndingProgress.Tsunami)) return;
             if (d.Type != Destructible.Kind.Bridge) return;
             if (phase != Phase.Closed)
             {

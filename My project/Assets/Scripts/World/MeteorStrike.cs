@@ -61,7 +61,6 @@ public class MeteorStrike : MonoBehaviour
         var flow = GameFlow.Instance;
         if (flow == null || !flow.IsRunning || playing) return;
         if (Amusnet.World.EndingProgress.IsDone(Amusnet.World.EndingProgress.Meteor)) return; // already seen: saved
-        if (!Amusnet.World.EndingProgress.Unlocked(Amusnet.World.EndingProgress.Meteor)) return; // the meteor is the grand finale, after every other ending
         if (DeathManager.Instance != null && DeathManager.Instance.IsDying) return; // the death camera owns the view
         var previous = flow.WinCinematic;
         flow.WinCinematic = Play;

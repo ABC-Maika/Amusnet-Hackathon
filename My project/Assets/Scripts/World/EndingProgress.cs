@@ -28,15 +28,6 @@ namespace Amusnet.World
 
         public static void MarkTaskDone(string id) => tasksDone.Add(id);
 
-        /// <summary>Tsunami needs the four small endings first; the meteor is the grand finale after everything else.</summary>
-        public static bool Unlocked(string id)
-        {
-            bool small = IsDone(Fire) && IsDone(Earthquake) && IsDone(Goat) && IsDone(Chickens);
-            if (id == Tsunami) return small;
-            if (id == Meteor) return small && IsDone(Tsunami);
-            return true;
-        }
-
         public static void ResetAll() { done.Clear(); tasksDone.Clear(); }
     }
 }
