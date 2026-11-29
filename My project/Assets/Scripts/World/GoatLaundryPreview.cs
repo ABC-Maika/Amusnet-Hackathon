@@ -92,10 +92,11 @@ namespace Amusnet.World
 
         internal bool BeginMutantPatrol(MutantGoatQuest quest, bool preview)
         {
-            if (mutation || (!preview && (!LaundryChainCompleted || IsInSheetChase)))
+            // Mutating no longer waits for the laundry to be finished; only a goat busy mid-chase has to settle first.
+            if (mutation || (!preview && IsInSheetChase))
                 return false;
 
-            if (preview && !LaundryEaten) TaskPanel.Remove(LaundryTask);
+            if (!LaundryEaten) TaskPanel.Remove(LaundryTask);
             mutation = quest;
             SetPhase(Phase.MutantPatrol);
             return true;
@@ -129,6 +130,7 @@ namespace Amusnet.World
         {
             motion = new GoatMotion(goat ? goat.Find("Body") : null, head, legs);
             if (head) headRenderers = head.GetComponentsInChildren<Renderer>();
+            if (Amusnet.World.EndingProgress.IsDone(Amusnet.World.EndingProgress.Goat)) enabled = false; // finished before (saved)
             if (!pollen) return; // resolved later from the player (UsePlayerPollen)
             home = goat.position;
             homeRotation = goat.rotation;

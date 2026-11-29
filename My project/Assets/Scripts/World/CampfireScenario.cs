@@ -140,6 +140,8 @@ namespace Amusnet.World
 
         void Start()
         {
+            // Finished before (saved): the scenario will not run again.
+            if (EndingProgress.IsDone(EndingProgress.Fire)) { enabled = false; return; }
             cam = Camera.main;
             campAudio = AudioManager.StartLoop(SoundCue.Fire, camp, 15f);
             houseAudio = AudioManager.StartLoop(SoundCue.Fire, roof, 24f);
@@ -508,6 +510,7 @@ namespace Amusnet.World
             if (carryingBucket) { bucket.position = bucketSpot + Vector3.up * 0.22f; carryingBucket = false; }
             // The scenario ends here.
             phase = Phase.Saved; phaseTime = 0f;
+            EndingProgress.MarkDone(EndingProgress.Fire);
         }
 
         // After the mission: the villager walks to his cottage, stands beside it and cries.
@@ -657,6 +660,7 @@ namespace Amusnet.World
         {
             ClearGroundFire();
             phase = Phase.Burned;
+            EndingProgress.MarkDone(EndingProgress.Fire);
             Say("Noooo!", new Color(1f, 0.35f, 0.25f), 4f);
             TaskPanel.Complete(EmberTask);
             fallbackLine = "";

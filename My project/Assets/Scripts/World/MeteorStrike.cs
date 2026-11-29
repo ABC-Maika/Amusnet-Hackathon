@@ -60,9 +60,11 @@ public class MeteorStrike : MonoBehaviour
     {
         var flow = GameFlow.Instance;
         if (flow == null || !flow.IsRunning || playing) return;
+        if (Amusnet.World.EndingProgress.IsDone(Amusnet.World.EndingProgress.Meteor)) return; // already seen: saved
         if (DeathManager.Instance != null && DeathManager.Instance.IsDying) return; // the death camera owns the view
         var previous = flow.WinCinematic;
         flow.WinCinematic = Play;
+        Amusnet.World.EndingProgress.MarkDone(Amusnet.World.EndingProgress.Meteor);
         flow.Win();
         flow.WinCinematic = previous;
     }

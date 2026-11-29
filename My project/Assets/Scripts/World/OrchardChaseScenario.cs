@@ -81,6 +81,8 @@ namespace Amusnet.World
 
         void Start()
         {
+            // Finished before (saved): the old man stays on his ladder.
+            if (EndingProgress.IsDone(EndingProgress.Earthquake)) { enabled = false; return; }
             orchardRoot = GameObject.Find("7 Orchard")?.transform;
             Vector3 centre = orchardRoot ? OrchardCentre() : transform.position;
             tree = orchardRoot ? NearestChild(orchardRoot, centre) : null;
@@ -318,7 +320,8 @@ namespace Amusnet.World
         // Shared by every way the old man can lose his footing: bird clip, horse through the ladder, or distraction.
         void BeginFall()
         {
-            if (phase != Phase.Picking) return;
+            if (!enabled || phase != Phase.Picking) return;
+            EndingProgress.MarkDone(EndingProgress.Earthquake);
             if (pickedApple) pickedApple.gameObject.SetActive(false);
             Say("Whoa!", Color.yellow, 2f);
             TaskPanel.Complete(StartleTask);

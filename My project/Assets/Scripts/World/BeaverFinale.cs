@@ -118,6 +118,8 @@ namespace Amusnet.World
 
         void OnEnable()
         {
+            // The tsunami ending was already finished (saved): the dam stays shut.
+            if (EndingProgress.IsDone(EndingProgress.Tsunami)) { enabled = false; return; }
             Destructible.Collapsed += OnCollapsed;
             MeteorStrike.Impacted += OnMeteorImpact;
         }
@@ -705,6 +707,7 @@ namespace Amusnet.World
             Butterfly.Death.DeathManager.Invulnerable = false;
             if (rush) Destroy(rush.gameObject, 2f);
             phase = Phase.Flooded;
+            EndingProgress.MarkDone(EndingProgress.Tsunami);
             if (GameFlow.Instance != null) GameFlow.Instance.EndActivity(this);
         }
 

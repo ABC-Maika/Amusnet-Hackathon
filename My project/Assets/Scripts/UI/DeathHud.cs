@@ -388,6 +388,15 @@ namespace Butterfly.UI
 
         void UpdateLegacy()
         {
+            // The score / allies card is not shown on the death and lose screens.
+            if (legacyText && legacyText.transform.parent)
+            {
+                bool lostScreen = GameFlow.Instance != null && GameFlow.Instance.Current == GameFlow.State.Lost;
+                var card = legacyText.transform.parent.gameObject;
+                bool show = !dying && !lostScreen;
+                if (card.activeSelf != show) card.SetActive(show);
+                if (!show) return;
+            }
             string amber = Hex(Amber);
             if (!mess) mess = FindFirstObjectByType<Amusnet.Mess.MessManager>();
             if (legacyText) legacyText.text = mess ? mess.Score.ToString() : "0";
@@ -418,7 +427,7 @@ namespace Butterfly.UI
             {
                 // Gone fast once the "wasted" lose screen is up, so the two don't overlap.
                 bool lost = GameFlow.Instance != null && GameFlow.Instance.Current == GameFlow.State.Lost;
-                bool showPopup = popupLeft > 0f && !PauseMenu.IsPaused && !lost;
+                bool showPopup = popupLeft > 0f && !PauseMenu.IsPaused && !lost && !dying;
                 legacyPopupGroup.alpha = Mathf.MoveTowards(legacyPopupGroup.alpha, showPopup ? 1f : 0f, (lost ? 12f : 4f) * uiDt);
             }
         }
