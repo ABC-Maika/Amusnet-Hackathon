@@ -628,3 +628,23 @@
 .switch:checked .unity-toggle__checkmark {
     translate: 34px 0;
 }
+
+/* Controls list on the pause screen: one column, light text on the dark scrim */
+.side-column .key-list {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    width: 100%;
+    margin-top: 6px;
+    margin-bottom: 14px;
+    border-top-width: 0;
+    padding: 0;
+}
+
+.side-column .key-row {
+    width: 100%;
+    height: 38px;
+}
+
+.side-column .key-action {
+    color: var(--c-cream);
+}
