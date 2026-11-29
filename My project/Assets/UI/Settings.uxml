@@ -3,9 +3,9 @@
     <ui:VisualElement name="settings" class="card settings">
         <ui:Label text="Settings" class="section-title reveal" />
         <ui:VisualElement class="settings-tabs reveal delay-1">
+            <ui:Button name="settingsTabGeneral" text="GENERAL" class="settings-tab" />
             <ui:Button name="settingsTabAudio" text="AUDIO" class="settings-tab" />
             <ui:Button name="settingsTabControls" text="CONTROLS" class="settings-tab" />
-            <ui:Button name="settingsTabGeneral" text="GENERAL" class="settings-tab" />
         </ui:VisualElement>
 
         <ui:VisualElement name="settingsPageAudio" class="settings-page reveal delay-2">
