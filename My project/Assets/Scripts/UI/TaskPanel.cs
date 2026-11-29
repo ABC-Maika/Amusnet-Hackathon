@@ -111,7 +111,9 @@ namespace Butterfly.UI
         {
             if (Instance == null) return;
             var r = Instance.Find(id);
+            if (r == null && Amusnet.World.EndingProgress.IsTaskDone(id)) return;
             if (r == null) r = Instance.Add(new TaskDef { id = id, text = text, target = Mathf.Max(1, target) });
+            if (r == null) return;
             r.def.text = text;
             r.def.target = Mathf.Max(1, target);
             Instance.Touch(r);
@@ -219,6 +221,7 @@ namespace Butterfly.UI
             if (r.value >= r.def.target)
             {
                 r.done = true;
+                if (r.mission.Length > 0) Amusnet.World.EndingProgress.MarkTaskDone(r.def.id);
                 r.doneAt = Time.unscaledTime;
                 Amusnet.Audio.AudioManager.PlayFlat(Amusnet.Audio.SoundCue.TaskDone, .45f);
                 r.flash = 1f;

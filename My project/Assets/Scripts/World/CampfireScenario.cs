@@ -376,7 +376,7 @@ namespace Amusnet.World
                 Ground(h.t);
             }
             douse += rate * dt;
-            if (douse >= douseSeconds) PutOut();
+            // The villager can slow the fire but never wins: the cottage always burns down.
         }
 
         void Throw(Helper h)
@@ -446,7 +446,7 @@ namespace Amusnet.World
                 {
                     douse += dt;
                     Play("Watch");
-                    if (douse >= douseSeconds) { PutOut(); return; }
+                    douse = Mathf.Min(douse, douseSeconds * 0.9f); // slows the flames, never puts them out
                 }
             }
             else FaceTarget(villager, houseTop);
