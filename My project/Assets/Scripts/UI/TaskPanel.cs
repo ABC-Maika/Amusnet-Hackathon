@@ -124,14 +124,16 @@ namespace Butterfly.UI
         {
             var r = Instance != null ? Instance.Find(id) : null;
             if (r == null) return;
-            if (value > r.value) Instance.Touch(r);
+            if (value > r.value) { Instance.playerActed = true; Instance.Touch(r); }
             Instance.SetValue(r, value);
         }
 
         public static void Complete(string id)
         {
             var r = Instance != null ? Instance.Find(id) : null;
-            if (r != null) Instance.SetValue(r, r.def.target);
+            if (r == null) return;
+            Instance.playerActed = true;
+            Instance.SetValue(r, r.def.target);
         }
 
         public static void Remove(string id)
@@ -170,10 +172,17 @@ namespace Butterfly.UI
         }
 
         // Starting or advancing a task of an ending makes that ending the one on show.
+        // Until the player advances any task, the earthquake (orchard) mission stays on show as the first mission,
+        // even when other endings post their tasks after it.
+        const string FirstMission = "orchard";
+        bool playerActed;
+
         void Touch(Row r)
         {
             r.touched = ++touchCounter;
-            if (r.mission.Length > 0) activeMission = r.mission;
+            if (r.mission.Length == 0) return;
+            if (!playerActed && activeMission == FirstMission && r.mission != FirstMission) return;
+            activeMission = r.mission;
         }
 
         // Shows only the active ending's tasks (or the general ones while no ending is under way) plus an ending title row.
