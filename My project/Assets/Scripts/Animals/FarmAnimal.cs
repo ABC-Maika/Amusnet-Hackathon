@@ -73,10 +73,41 @@ namespace Amusnet.Animals
             }
         }
 
+        private float offMeshRetryAt, stuckCheckAt, stuckFor;
+        private Vector3 stuckCheckPos;
+
+        // Trying to walk but wedged against a house, tree or fence: re-snap to the mesh and pick a new destination.
+        private void WatchForStuck()
+        {
+            if (Time.time < stuckCheckAt) return;
+            stuckCheckAt = Time.time + .5f;
+            bool trying = !agent.isStopped && agent.hasPath && agent.remainingDistance > agent.stoppingDistance + .5f;
+            Vector3 flat = Vector3.ProjectOnPlane(transform.position - stuckCheckPos, Vector3.up);
+            stuckCheckPos = transform.position;
+            if (!trying || flat.magnitude > .08f) { stuckFor = 0f; return; }
+            stuckFor += .5f;
+            if (stuckFor < 3f) return;
+            stuckFor = 0f;
+            if (NavMesh.SamplePosition(transform.position, out var free, 3f, agent.areaMask)) agent.Warp(free.position);
+            agent.ResetPath();
+            nextDeparture = Time.time + .3f;
+        }
+
         private void Update()
         {
             bool fleeing = goatFlee.Update(agent, !GameFlow.Instance || GameFlow.Instance.IsRunning, escapingGoat);
-            if (!agent.isOnNavMesh) return;
+            if (!agent.isOnNavMesh)
+            {
+                if (Time.time >= offMeshRetryAt)
+                {
+                    offMeshRetryAt = Time.time + .5f;
+                    if (NavMesh.SamplePosition(transform.position, out var back, 4f, agent.areaMask) ||
+                        NavMesh.SamplePosition(home, out back, 4f, agent.areaMask))
+                        agent.Warp(back.position);
+                }
+                return;
+            }
+            WatchForStuck();
             if (fleeing)
             {
                 IsAlarmed = true;

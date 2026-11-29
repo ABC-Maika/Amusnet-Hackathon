@@ -135,6 +135,28 @@ namespace Amusnet.NPC
                 SetActivity(Activity.Complaining, 2.4f);
         }
 
+        Vector3 stuckCheckPos;
+        float stuckCheckAt, stuckFor;
+
+        // Walking but not getting anywhere (wedged on a house, tree or fence): re-snap to the mesh and give up the stop.
+        void WatchForStuck()
+        {
+            if (Time.time < stuckCheckAt) return;
+            stuckCheckAt = Time.time + .5f;
+            bool trying = !agent.isStopped && agent.hasPath && agent.remainingDistance > agent.stoppingDistance + .5f &&
+                          CurrentActivity is Activity.Walking or Activity.Investigating or Activity.Chasing;
+            Vector3 flat = Vector3.ProjectOnPlane(transform.position - stuckCheckPos, Vector3.up);
+            stuckCheckPos = transform.position;
+            if (!trying || flat.magnitude > .12f) { stuckFor = 0f; return; }
+            stuckFor += .5f;
+            if (stuckFor < 2.5f) return;
+            stuckFor = 0f;
+            if (NavMesh.SamplePosition(transform.position, out var free, 3f, agent.areaMask)) agent.Warp(free.position);
+            agent.ResetPath();
+            if (CurrentActivity == Activity.Walking && dailyRoutine) dailyRoutine.SkipStop();
+            SetActivity(Activity.Idle, 1f);
+        }
+
         private void Update()
         {
             bool fleeing = CurrentActivity == Activity.Fleeing;
@@ -159,6 +181,7 @@ namespace Amusnet.NPC
                 }
                 return;
             }
+            WatchForStuck();
             if (fleeing)
                 SetActivity(Activity.Idle, 2f);
             // Outside live play nobody keeps hunting the butterfly: back to the everyday routine.
