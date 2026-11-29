@@ -160,10 +160,10 @@ namespace Amusnet.ChickenEscape
         {
             details.text = phase switch
             {
-                MarketEscapeRun.Phase.MeetDog => "WASD fly   ·   Space rise   ·   Shift descend",
+                MarketEscapeRun.Phase.MeetDog => "WASD fly   ·   Shift boost",
                 MarketEscapeRun.Phase.Trust => "",
-                _ when run.DogCaptured => "WASD fly   ·   Space rise   ·   Shift descend",
-                _ when run.IsButterfly => $"WASD fly   ·   Space rise   ·   Shift descend   ·   F swap   ·   {GustLabel()}",
+                _ when run.DogCaptured => "WASD fly   ·   Shift boost",
+                _ when run.IsButterfly => $"WASD fly   ·   Shift boost   ·   F swap   ·   {GustLabel()}",
                 _ => $"WASD move   ·   Shift sprint   ·   {BarkLabel()}   ·   F swap"
             };
             (string control, string message) = phase switch
