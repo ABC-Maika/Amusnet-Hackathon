@@ -241,7 +241,7 @@ namespace Amusnet.World
                         Approach(sheet);
                     else if (!shirt.pulled && shirt.pollen >= pollenNeeded)
                         Approach(shirt);
-                    else
+                    else if (gameObject.scene.name != "Village")
                         Patrol();
                     break;
                 case Phase.Approaching:
