@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -99,12 +100,83 @@ public sealed class ButterflyController : MonoBehaviour
     {
         // Entered from the intro: start where the intro butterfly finished its flight, facing the same way.
         var flow = GameFlow.Instance;
-        if (flow == null || !flow.HasIntroPose || motor == null) return;
-        motor.enabled = false;
-        transform.SetPositionAndRotation(flow.IntroPosition, Quaternion.Euler(0f, flow.IntroYaw, 0f));
-        motor.enabled = true;
-        yaw = flow.IntroYaw;
-        speed = settings != null ? settings.flightSpeed : 0f;
+        if (flow != null && flow.HasIntroPose && motor != null)
+        {
+            PlaceAt(flow.IntroPosition, flow.IntroYaw);
+            speed = settings != null ? settings.flightSpeed : 0f;
+        }
+        TakeAliveSnapshot();
+    }
+
+    // ---------- respawn after a death (the run goes on in the same scene) ----------
+
+    private Vector3 spawnPosition, aliveScale;
+    private float spawnYaw;
+    private bool hadBody, hadSphere, bodyKinematic, bodyGravity, sphereEnabled, sphereTrigger;
+    private readonly List<Behaviour> aliveBehaviours = new();
+    private readonly List<Renderer> aliveRenderers = new();
+    private readonly List<(Animator animator, float speed)> aliveAnimators = new();
+
+    /// <summary>Where the run started; deaths respawn the butterfly here.</summary>
+    public Vector3 SpawnPosition => spawnPosition;
+
+    // What a death takes apart (DeathManager and the predator bird disable scripts, hide renderers, freeze the
+    // wings, shrink the body and add physics for the limp fall), recorded while alive so Revive can put it back.
+    private void TakeAliveSnapshot()
+    {
+        spawnPosition = transform.position;
+        spawnYaw = yaw;
+        aliveScale = transform.localScale;
+        hadBody = TryGetComponent<Rigidbody>(out var body);
+        if (hadBody) (bodyKinematic, bodyGravity) = (body.isKinematic, body.useGravity);
+        hadSphere = TryGetComponent<SphereCollider>(out var sphere);
+        if (hadSphere) (sphereEnabled, sphereTrigger) = (sphere.enabled, sphere.isTrigger);
+        foreach (var b in GetComponents<Behaviour>()) if (b.enabled) aliveBehaviours.Add(b);
+        foreach (var r in GetComponentsInChildren<Renderer>(true)) if (r.enabled) aliveRenderers.Add(r);
+        foreach (var a in GetComponentsInChildren<Animator>(true)) aliveAnimators.Add((a, a.speed));
+    }
+
+    /// <summary>Brings the butterfly back to life at <paramref name="position"/>, flying and under control.</summary>
+    public void Revive(Vector3 position)
+    {
+        foreach (var d in GetComponents<Butterfly.Death.LandingDetector>()) Destroy(d);
+        if (TryGetComponent<Rigidbody>(out var body))
+        {
+            if (!hadBody) Destroy(body);
+            else
+            {
+                if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
+                (body.isKinematic, body.useGravity) = (bodyKinematic, bodyGravity);
+            }
+        }
+        if (TryGetComponent<SphereCollider>(out var sphere))
+        {
+            if (!hadSphere) Destroy(sphere);
+            else (sphere.enabled, sphere.isTrigger) = (sphereEnabled, sphereTrigger);
+        }
+        transform.localScale = aliveScale;
+        foreach (var b in aliveBehaviours) if (b) b.enabled = true;
+        foreach (var r in aliveRenderers) if (r) r.enabled = true;
+        foreach (var (a, s) in aliveAnimators) if (a) a.speed = s;
+
+        PlaceAt(position, spawnYaw);
+        speed = settings != null ? settings.flightSpeed * 0.5f : 0f;
+        throttle = 0f;
+        pitch = roll = flightPitch = 0f;
+        upwardLaunchSpeed = 0f;
+        boostLatched = false;
+        IsBoosting = false;
+        InGoatCinematic = false;
+    }
+
+    private void PlaceAt(Vector3 position, float heading)
+    {
+        if (motor) motor.enabled = false;
+        transform.SetPositionAndRotation(position, Quaternion.Euler(0f, heading, 0f));
+        if (motor) motor.enabled = true;
+        yaw = heading;
+        velocity = Vector3.zero;
+        LastTerrainPosition = null;
     }
 
     private void Update()

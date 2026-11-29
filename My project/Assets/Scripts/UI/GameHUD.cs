@@ -192,7 +192,7 @@ public class GameHUD : MonoBehaviour
         root.Q<Button>("pauseRestartButton").clicked += () => Leave(flow.Restart);
         root.Q<Button>("winRestartButton").clicked += () => Leave(flow.Restart);
         root.Q<Button>("winMenuButton").clicked += () => Leave(flow.QuitToMenu);
-        root.Q<Button>("loseRestartButton").clicked += () => Leave(flow.Restart);
+        root.Q<Button>("loseRestartButton").clicked += () => ContinueRun(flow);
         root.Q<Button>("loseMenuButton").clicked += () => Leave(flow.QuitToMenu);
 
         UIAnim.Loop(root.Q(className: "mess-shine"), "mess-shine--b");
@@ -316,6 +316,21 @@ public class GameHUD : MonoBehaviour
     }
 
     /// <summary>Fades to white, then changes scene.</summary>
+    // Continue after a death: fade out, respawn under the cover, fade back in. The scene stays loaded.
+    void ContinueRun(GameFlow flow)
+    {
+        if (leaving) return;
+        leaving = true;
+        AudioManager.Tap();
+        UIAnim.Cover(fade, true);
+        fade.schedule.Execute(() =>
+        {
+            flow.Continue();
+            UIAnim.Cover(fade, false);
+            leaving = false;
+        }).ExecuteLater(UIAnim.CoverMs + 50);
+    }
+
     void Leave(Action loadScene)
     {
         if (leaving) return;

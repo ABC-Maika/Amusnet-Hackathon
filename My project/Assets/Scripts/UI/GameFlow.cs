@@ -15,6 +15,8 @@ public class GameFlow : MonoBehaviour
     public static GameFlow Instance { get; private set; }
     public State Current { get; private set; }
     public event Action<State> StateChanged;
+    /// <summary>Raised by <see cref="Continue"/> just before play resumes after a death.</summary>
+    public static event Action Continuing;
     MonoBehaviour activityOwner;
     float prePauseTime, prePauseFixedDelta;
     bool prePauseAudio, prePauseCursorVisible;
@@ -62,6 +64,7 @@ public class GameFlow : MonoBehaviour
         arriving = false;
         hasIntroPose = false;
         Instance = null;
+        Continuing = null;
     }
 
     void Awake()
@@ -84,6 +87,8 @@ public class GameFlow : MonoBehaviour
         if (Current == State.Paused) RestorePauseState();
         if (Instance == this) Instance = null;
         Time.timeScale = 1f;
+        // Leaving the run (restart, main menu, closing the game) forgets its progress; a death does not.
+        Amusnet.World.EndingProgress.ResetAll();
     }
 
     public void StartRun() { if (Current == State.Menu) SetState(State.Playing); }
@@ -134,6 +139,14 @@ public class GameFlow : MonoBehaviour
     }
 
     public void Lose() { if (IsRunning) SetState(State.Lost); }
+
+    /// <summary>After a death: respawn the butterfly and keep playing the same run (the world keeps its changes).</summary>
+    public void Continue()
+    {
+        if (Current != State.Lost) return;
+        Continuing?.Invoke();
+        SetState(State.Playing);
+    }
 
     public void Restart()
     {

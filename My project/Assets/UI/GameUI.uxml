@@ -133,7 +133,7 @@
                         <ui:VisualElement class="pbtn-wrap pbtn-wrap--primary">
                             <ui:VisualElement class="pbtn-glow--outer" picking-mode="Ignore" />
                             <ui:VisualElement class="pbtn-glow--inner" picking-mode="Ignore" />
-                            <ui:Button name="loseRestartButton" text="TRY AGAIN" class="pbtn pbtn--primary" />
+                            <ui:Button name="loseRestartButton" text="CONTINUE" class="pbtn pbtn--primary" />
                         </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement class="reveal delay-4" picking-mode="Ignore">

@@ -500,7 +500,7 @@ namespace Amusnet.World
         // The butterfly can't swim: dipping into the flood (or the lake) ends the run on the game-over screen.
         void CheckDrown()
         {
-            if (Butterfly.Death.DeathManager.Invulnerable) return;
+            if (Butterfly.Death.DeathManager.Protected) return;
             var flow = GameFlow.Instance;
             if (flow == null || !flow.IsRunning) return;
             var player = FindAnyObjectByType<ButterflyController>();
@@ -510,6 +510,21 @@ namespace Amusnet.World
             BlastFx.Splash(new Vector3(p.x, p.y, p.z), 6f);
             GameHUD.Instance?.SetLoseText("Drowned!", "Butterflies can't swim. The flood took you.");
             flow.Lose();
+        }
+
+        /// <summary>A height at <paramref name="p"/> clear of the flood and the lake: p.y, or above the water if p is in it.</summary>
+        public static float DryHeightAt(Vector3 p)
+        {
+            float y = p.y;
+            foreach (var finale in FindObjectsByType<BeaverFinale>(FindObjectsSortMode.None))
+                foreach (var t in new[] { finale.flood, finale.lake })
+                {
+                    if (!t || !t.gameObject.activeInHierarchy || !t.TryGetComponent<Renderer>(out var r) || !r.enabled) continue;
+                    var b = r.bounds;
+                    if (p.x < b.min.x || p.x > b.max.x || p.z < b.min.z || p.z > b.max.z) continue;
+                    y = Mathf.Max(y, b.max.y + 1.5f);
+                }
+            return y;
         }
 
         static bool InWater(Transform t, Vector3 p)
