@@ -17,6 +17,7 @@ namespace Amusnet.World
         [SerializeField] private Transform gateApproach;
         [SerializeField] private Transform laundryApproach;
         [SerializeField] private Transform escapePoint;
+        [SerializeField] private bool skipLaundryVisit;
         [SerializeField, Tooltip("Metres from the gate along the escape route. Negative values drop the sheet before the gate.")]
         private float sheetDropOffset = -1.7f;
 
@@ -42,7 +43,7 @@ namespace Amusnet.World
         private float GateAngle => Mathf.SmoothStep(0f, 95f, gateTravel);
         private bool IsVillagerAtGate => (villager.position - gateApproach.position).sqrMagnitude < 0.9f * 0.9f;
         public Vector3 VillagerPosition => villager.position;
-        public bool NeedsGoatBump => !VillagerBumped && !laundry.GoatEscaped && !laundry.IsMutated;
+        public bool NeedsGoatBump => !skipLaundryVisit && !VillagerBumped && !laundry.GoatEscaped && !laundry.IsMutated;
         public bool CanGoatApproach => NeedsGoatBump && IsVillagerAtGate &&
             (phase is Phase.ToLaundry or Phase.HoldingGate);
 
@@ -88,7 +89,7 @@ namespace Amusnet.World
             gate.localRotation = closed * Quaternion.Euler(0f, -GateAngle, 0f);
 
             walkPlayback = 0f;
-            if (FleeFromMutantGoat())
+            if (FleeFromMutantGoat() || skipLaundryVisit)
             {
                 walk.speed = Mathf.MoveTowards(walk.speed, walkPlayback, 9f * Time.deltaTime);
                 return;
@@ -193,7 +194,7 @@ namespace Amusnet.World
         private void OnGUI()
         {
             // Preview-scene hints only: the real game (which has a GameFlow) shows none.
-            if (!laundry.ShowPreviewHints) return;
+            if (skipLaundryVisit || !laundry.ShowPreviewHints) return;
             var mutantGoat = MutantGoatQuest.GetActive(gameObject.scene);
             if (GameFlow.Instance != null || (mutantGoat && mutantGoat.IsShowingCinematic)) return;
             string hint = phase switch
