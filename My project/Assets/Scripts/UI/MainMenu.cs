@@ -47,6 +47,11 @@ public class MainMenu : MonoBehaviour
     {
         starting = true;
         UIAnim.SetShown(menuScreen, false);
+        if (flow.HasIntroPose)
+        {
+            flow.StartRun();
+            return;
+        }
         var root = menuScreen.panel.visualTree;
         var curtain = new VisualElement { pickingMode = PickingMode.Ignore };
         curtain.style.position = Position.Absolute;
@@ -54,19 +59,19 @@ public class MainMenu : MonoBehaviour
         curtain.style.backgroundColor = Color.black;
         root.Add(curtain);
         // Give the orbit camera a few frames to render so Cinemachine has a shot to blend from.
-        curtain.schedule.Execute(() =>
+        menuScreen.schedule.Execute(() =>
         {
             // From the intro the player is already where the butterfly stopped: cut to the follow camera, no swoop.
-            if (MenuCamera.Instance != null) MenuCamera.Instance.FlyToPlayer(flow.StartRun, flow.HasIntroPose);
+            if (MenuCamera.Instance != null) MenuCamera.Instance.FlyToPlayer(flow.StartRun);
             else flow.StartRun();
             float t = 0f;
-            curtain.schedule.Execute(() =>
+            menuScreen.schedule.Execute(() =>
             {
                 t += Time.unscaledDeltaTime / FadeInSeconds;
                 curtain.style.opacity = 1f - Mathf.SmoothStep(0f, 1f, t);
                 if (t >= 1f) curtain.RemoveFromHierarchy();
             }).Every(16).Until(() => t >= 1f);
-        }).ExecuteLater(flow.HasIntroPose ? 25 : 60);
+        }).ExecuteLater(60);
     }
 
     const float FadeInSeconds = 1.1f;

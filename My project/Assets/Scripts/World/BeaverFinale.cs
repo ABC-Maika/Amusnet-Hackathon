@@ -221,7 +221,13 @@ namespace Amusnet.World
             // Only a bridge blown up during live play opens the border, not one the meteor ending flattens.
             var flow = GameFlow.Instance;
             if (flow != null && (flow.Current != GameFlow.State.Playing || flow.WinPending)) return;
-            if (phase == Phase.Closed && d.Type == Destructible.Kind.Bridge) StartCoroutine(OpenBorders());
+            if (d.Type != Destructible.Kind.Bridge) return;
+            if (phase != Phase.Closed)
+            {
+                Debug.Log($"BeaverFinale: bridge '{d.name}' collapsed but the finale is already in phase {phase}.");
+                return;
+            }
+            StartCoroutine(OpenBorders());
         }
 
         // ---------------------------------------------------------------- Opening the border
@@ -240,7 +246,9 @@ namespace Amusnet.World
             var east = GameObject.Find("East");
             if (east) east.transform.position = new Vector3(mapMaxX + 1f, east.transform.position.y, east.transform.position.z);
 
-            BuildValley();
+            // A failure here must not leave the finale stuck in Opening (the tsunami would never start).
+            try { BuildValley(); }
+            catch (System.Exception e) { Debug.LogException(e, this); }
             HudNotice.Show("The mountains are moving! The way east is opening...", 5f);
             Sfx(rumbleClip);
 

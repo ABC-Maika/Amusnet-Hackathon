@@ -47,7 +47,17 @@ public class MenuCamera : MonoBehaviour
     void Start()
     {
         // After Restart the scene skips the menu: cut straight to the gameplay camera.
-        if (GameFlow.Instance != null && GameFlow.Instance.Current != GameFlow.State.Menu) HandOver();
+        var flow = GameFlow.Instance;
+        if (flow == null) return;
+        if (flow.HasIntroPose)
+        {
+            // From the intro the player is already in place: cut straight to the follow camera, never show the orbit.
+            var brain = Camera.main != null ? Camera.main.GetComponent<CinemachineBrain>() : null;
+            if (brain != null)
+                brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.Cut, 0f);
+            HandOver();
+        }
+        else if (flow.Current != GameFlow.State.Menu) HandOver();
     }
 
     void LateUpdate()
