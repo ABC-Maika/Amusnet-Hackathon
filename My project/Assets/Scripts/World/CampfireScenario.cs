@@ -111,7 +111,7 @@ namespace Amusnet.World
         Phase phase;
         float campGrow;
         float nextStallAt, unattended, phaseTime, douse, burned, bubbleUntil, stunUntil;
-        bool carryingBucket, lureDone, grieving;
+        bool carryingBucket, lureDone, grieving, doused;
         int animState;
         Vector3 campFlameScale;
         Quaternion campFlameRotation;
@@ -185,14 +185,17 @@ namespace Amusnet.World
         void Update()
         {
             if (!villager) return;
+            // Checked during the tsunami cutscene too, so the fire goes out as the wave sweeps over it.
+            if (!doused && (BeaverFinale.Flooded(firePos) || BeaverFinale.Flooded(ignitionPoint))) Douse();
+            if (!enabled) return;
             if (GameFlow.Instance != null && !GameFlow.Instance.IsRunning) return;
             if (!butterfly) butterfly = ButterflyLocator.Find();
 
             float dt = Time.deltaTime;
             phaseTime += dt;
             GrowCampfire(dt);
-            campAudio.Gain = Mathf.Lerp(.18f, .32f, campGrow);
-            houseAudio.Gain = phase == Phase.Burning ? .39f : 0f;
+            campAudio.Gain = doused ? 0f : Mathf.Lerp(.18f, .32f, campGrow);
+            houseAudio.Gain = !doused && phase == Phase.Burning ? .39f : 0f;
             if (spit) spit.Rotate(Vector3.right, 38f * dt, Space.Self);
             FlickerFire();
             UpdateBubble();
@@ -493,6 +496,29 @@ namespace Amusnet.World
             // Burning planks start flying out of the cottage and set the rest of the village alight.
             if (villageFire && burned >= burnSeconds * 0.35f) villageFire.Begin(Vector3.Lerp(ignitionPoint, houseTop, 0.8f));
             if (burned >= burnSeconds) Burn();
+        }
+
+        // The tsunami's water reaches the camp: the campfire and any fire it spread go out. Before or during the
+        // fire the scenario ends here (there is nothing left to burn or save); after it, the villager carries on.
+        void Douse()
+        {
+            doused = true;
+            BlastFx.Splash(firePos, 5f);
+            if (flames) flames.gameObject.SetActive(false);
+            if (fireLight) fireLight.enabled = false;
+            if (campAudio != null) campAudio.Gain = 0f;
+            if (houseAudio != null) houseAudio.Gain = 0f;
+            if (groundFire) ClearGroundFire();
+            if (houseFlameRoot) houseFlameRoot.gameObject.SetActive(false);
+            if (houseSmokeFx) houseSmokeFx.transform.parent.gameObject.SetActive(false);
+            if (houseLight) houseLight.gameObject.SetActive(false);
+            if (phase == Phase.Burned || phase == Phase.Saved) return;
+            TaskPanel.Remove(LureTask);
+            TaskPanel.Remove(EmberTask);
+            fallbackLine = "";
+            StopBucketCrew();
+            if (carryingBucket) { bucket.position = bucketSpot + Vector3.up * 0.22f; carryingBucket = false; }
+            enabled = false;
         }
 
         void ClearGroundFire()

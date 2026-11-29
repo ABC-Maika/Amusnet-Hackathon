@@ -54,7 +54,7 @@ namespace Amusnet.World
         Vector3 origin;
         float originUntil, originNext;
         int total, burningCount;
-        bool begun, finished;
+        bool begun, finished, doused;
         float allBurningAt = -1f;
 
         public bool Begun => begun;
@@ -90,8 +90,21 @@ namespace Amusnet.World
 
         void Update()
         {
-            if (!begun || finished) return;
+            if (!begun) return;
+            // The tsunami puts out every fire its water reaches (also after the fire ending, when the village burns on);
+            // once nothing is left burning, the fire is over.
+            foreach (var h in houses)
+                if (h.burning && BeaverFinale.Flooded(h.top)) Douse(h);
+            if (finished) return;
             float dt = Time.deltaTime;
+
+            if (BeaverFinale.Flooded(origin)) originUntil = 0f;
+            if (doused && burningCount == 0 && flights.Count == 0 && Time.time >= originUntil)
+            {
+                finished = true;
+                TaskPanel.Remove(VillageTask);
+                return;
+            }
 
             if (Time.time < originUntil && Time.time >= originNext)
             {
@@ -138,7 +151,7 @@ namespace Amusnet.World
             House best = null; float bestScore = float.MaxValue;
             foreach (var h in houses)
             {
-                if (h.burning || h.claimed || !h.fire || !h.building || !h.building.gameObject.activeInHierarchy) continue;
+                if (h.burning || h.claimed || !h.fire || !h.building || !h.building.gameObject.activeInHierarchy || BeaverFinale.Flooded(h.top)) continue;
                 // Prefer near houses, with a little randomness so the fire does not creep in a straight line.
                 float score = (h.top - from).magnitude * Random.Range(0.8f, 1.5f);
                 if (score < bestScore) { bestScore = score; best = h; }
@@ -160,6 +173,7 @@ namespace Amusnet.World
         void Ignite(House h)
         {
             if (h == null || h.burning) return;
+            if (BeaverFinale.Flooded(h.top)) return; // the plank lands in the water
             h.burning = true;
             h.age = 0f;
             h.nextLaunch = Random.Range(0.5f, launchEveryMax);
@@ -167,6 +181,18 @@ namespace Amusnet.World
             h.fire.SetActive(true);
             burningCount++;
             TaskPanel.Progress(VillageTask, burningCount);
+        }
+
+        // The flood reaches a burning house: its flames go out with a hiss of spray, and it is never set alight again.
+        void Douse(House h)
+        {
+            h.burning = false;
+            h.claimed = true;
+            h.fire.SetActive(false);
+            BlastFx.Splash(h.top, 6f);
+            burningCount--;
+            total--;
+            doused = true;
         }
 
         // Flames swell in, the walls char.

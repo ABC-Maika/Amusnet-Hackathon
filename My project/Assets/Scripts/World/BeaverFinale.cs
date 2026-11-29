@@ -512,6 +512,23 @@ namespace Amusnet.World
             flow.Lose();
         }
 
+        // The finale whose tsunami is (or has been) flooding the village; fires check it to go out.
+        static BeaverFinale flooding;
+
+        // Domain reload is off in this project: forget the previous Play Mode session's flood.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => flooding = null;
+
+        /// <summary>True once the tsunami's water covers the ground at <paramref name="p"/> (x/z only: flames on a roof
+        /// above the surface are swept out too). A fire there is put out.</summary>
+        public static bool Flooded(Vector3 p)
+        {
+            var f = flooding;
+            if (!f || !f.flood || !f.flood.gameObject.activeInHierarchy || !f.flood.TryGetComponent<Renderer>(out var r) || !r.enabled) return false;
+            var b = r.bounds;
+            return p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z;
+        }
+
         /// <summary>A height at <paramref name="p"/> clear of the flood and the lake: p.y, or above the water if p is in it.</summary>
         public static float DryHeightAt(Vector3 p)
         {
@@ -840,6 +857,7 @@ namespace Amusnet.World
             BuildWaveFx();
             flood = Box("Flood", at, Vector3.one, floodMaterial ? floodMaterial : water, false).transform;
             floodTop = Floor + .3f;
+            flooding = this;
             UpdateWaveMesh();
             waveActive = true;
             QueueSweep();
