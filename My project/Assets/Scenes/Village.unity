@@ -42703,7 +42703,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 645402688}
-  - {fileID: 1065884700}
   m_Father: {fileID: 2132117484}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &123762130
@@ -326399,74 +326398,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1065115871}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &1065884699
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1065884700}
-  - component: {fileID: 1065884701}
-  m_Layer: 0
-  m_Name: Zapper Lamp
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1065884700
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1065884699}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -13.806452, y: -0.000016331673, z: 17.826546}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 123478311}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1065884701
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1065884699}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 918b9e09e59e9404b90a0ba54935e27f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Butterfly.Death.ZapperLampDeath
-  displayName: Zapper Lamp
-  telegraphTime: 0.7
-  warningTime: 1.6
-  launchVelocity: {x: 0, y: 1.5, z: 0}
-  chainPowerMultiplier: 1
-  warnRadius: 6
-  strikeRadius: 3
-  maxHeightAbove: 0
-  nightOnly: 1
-  cooldown: 5
-  killDelay: 0.1
-  animator: {fileID: 0}
-  warnTrigger: Warn
-  telegraphTrigger: Telegraph
-  strikeTrigger: Strike
-  resetTrigger: Reset
-  butterfly: {fileID: 0}
-  showWarningBar: 1
-  warningBarOffset: {x: 0, y: 2.6, z: 0}
-  warningBarWidth: 1.3
-  autoHunt: 1
-  buildPlaceholderArt: 1
-  glowColor: {r: 0.45, g: 0.55, b: 1, a: 1}
-  lifetime: 0
 --- !u!1001 &1067584699
 PrefabInstance:
   m_ObjectHideFlags: 0
