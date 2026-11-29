@@ -590,7 +590,34 @@ namespace Amusnet.World
         Camera cam;
         float rollPhase;
 
+        // Runs the cutscene and always gives back what it took (input, camera, activity lock), even when a step
+        // throws: a leaked activity lock leaves E, Space and every other interaction dead for the rest of the run.
         IEnumerator Cutscene(Camera camera, ButterflyController player)
+        {
+            var body = CutsceneBody(camera, player);
+            try
+            {
+                while (true)
+                {
+                    bool more;
+                    try { more = body.MoveNext(); }
+                    catch (Exception e) { Debug.LogException(e); break; }
+                    if (!more) break;
+                    yield return body.Current;
+                }
+            }
+            finally
+            {
+                Time.timeScale = 1f;
+                Butterfly.Death.DeathManager.Invulnerable = false;
+                if (camera && camera.TryGetComponent(out Unity.Cinemachine.CinemachineBrain brain)) brain.enabled = true;
+                if (player) player.enabled = true;
+                if (phase == Phase.Cutscene) phase = Phase.Flooded;
+                if (GameFlow.Instance != null) GameFlow.Instance.EndActivity(this);
+            }
+        }
+
+        IEnumerator CutsceneBody(Camera camera, ButterflyController player)
         {
             phase = Phase.Cutscene;
             Butterfly.Death.DeathManager.Invulnerable = true;
