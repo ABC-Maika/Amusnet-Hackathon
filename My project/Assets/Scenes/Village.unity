@@ -134022,7 +134022,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 1186707240}
   m_Father: {fileID: 833649100}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &466901145
@@ -351383,6 +351384,72 @@ Transform:
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 5956588611956157173, guid: 454c2db2cdbf1b6458ec9b7174b5cc1e, type: 3}
   m_PrefabInstance: {fileID: 1186104250}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &1186707239
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 466725595}
+    m_Modifications:
+    - target: {fileID: 100, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: m_Name
+      value: Butterfly Pollen Effects
+      objectReference: {fileID: 0}
+    - target: {fileID: 101, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 101, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 101, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 101, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 101, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 101, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 101, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 101, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 101, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 101, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 102, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+      propertyPath: useVillageFlower
+      value: 1
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+--- !u!4 &1186707240 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 101, guid: 21740ab33f9748a4a941a076464785b2, type: 3}
+  m_PrefabInstance: {fileID: 1186707239}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &1187075928
 GameObject:

@@ -41,6 +41,7 @@ namespace Amusnet.ChickenEscape
         void Update()
         {
             if (Active) return;
+            if (Amusnet.World.EndingProgress.IsDone(Amusnet.World.EndingProgress.Chickens)) { ShowPrompt(""); return; } // finished before (saved)
             var game = GameFlow.Instance;
             bool canApproach = game != null && game.IsRunning && Time.timeScale > 0f &&
                 Time.unscaledTime >= nextEntry && (!DeathManager.Instance || !DeathManager.Instance.IsDying);

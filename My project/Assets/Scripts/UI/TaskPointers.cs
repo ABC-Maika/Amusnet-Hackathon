@@ -21,6 +21,7 @@ namespace Butterfly.UI
             public float dist;
             public Vector3 at;
             public bool overhead;
+            public bool always;   // shown at any distance
         }
 
         [SerializeField, Min(1f)] float range = 40f;
@@ -43,7 +44,7 @@ namespace Butterfly.UI
         float rescanAt;
 
         /// <summary>Points at a task while where() returns a position; return null when the task is done or unavailable.</summary>
-        public static void Add(Func<Vector3?> where, Color color) => Extra.Add(new Entry { where = where, color = color });
+        public static void Add(Func<Vector3?> where, Color color, bool always = false) => Extra.Add(new Entry { where = where, color = color, always = always });
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Extra.Clear();
@@ -86,12 +87,12 @@ namespace Butterfly.UI
                 var goat = laundry;
                 Track(() => goat ? goat.GoatPointerPosition : null, new Color(.84f, .53f, 1f), overhead: true);
             }
-            foreach (var e in Extra) Track(e.where, e.color);
+            foreach (var e in Extra) Track(e.where, e.color, always: e.always);
         }
 
-        void Track(Func<Vector3?> where, Color color, bool overhead = false)
+        void Track(Func<Vector3?> where, Color color, bool overhead = false, bool always = false)
         {
-            entries.Add(new Entry { where = where, color = color, overhead = overhead });
+            entries.Add(new Entry { where = where, color = color, overhead = overhead, always = always });
         }
 
         void LateUpdate()
@@ -111,7 +112,7 @@ namespace Butterfly.UI
                 if (p == null) continue;
                 e.at = p.Value;
                 e.dist = (e.at - player.transform.position).magnitude;
-                if (e.dist <= range) visible.Add(e);
+                if (e.always || e.dist <= range) visible.Add(e);
             }
             if (visible.Count == 0)
                 return;

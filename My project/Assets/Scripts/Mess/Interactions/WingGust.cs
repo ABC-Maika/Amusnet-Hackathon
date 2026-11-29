@@ -63,9 +63,7 @@ namespace Amusnet.Mess
                 SelectTarget();
                 nextScan = Time.time + .065f;
             }
-            if (Keyboard.current?.eKey.wasPressedThisFrame == true ||
-                Gamepad.current?.rightShoulder.wasPressedThisFrame == true)
-                Pulse();
+            // The E-key wing gust (it looked like an attack) was removed; Shoo() stays for the villagers' reactions.
         }
 
         private void SelectTarget()
