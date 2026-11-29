@@ -52,7 +52,8 @@ public sealed class ButterflyPollenEffects : MonoBehaviour
         if (!pollen || !hideOriginalVisual) return;
         foreach (var renderer in pollen.GetComponentsInChildren<ParticleSystemRenderer>())
         {
-            if (renderer.transform.IsChildOf(transform) || renderer.forceRenderingOff) continue;
+            // Never hide an overlay's own (or a sibling overlay's) renderers, only the original pollen.
+            if (renderer.GetComponentInParent<ButterflyPollenEffects>() || renderer.forceRenderingOff) continue;
             renderer.forceRenderingOff = true;
             hiddenRenderers.Add(renderer);
         }
