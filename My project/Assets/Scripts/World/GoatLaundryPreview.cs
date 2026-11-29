@@ -136,7 +136,6 @@ namespace Amusnet.World
             if (goat && TryFindWalkingTerrain())
                 goat.position = PlaceOnGround(goat.position);
             if (Amusnet.World.EndingProgress.IsDone(Amusnet.World.EndingProgress.Goat)) enabled = false; // finished before (saved)
-            if (!pollen) return; // resolved later from the player (UsePlayerPollen)
             home = goat.position;
             homeRotation = goat.rotation;
             if (!pollen) return; // resolved later from the player (UsePlayerPollen)

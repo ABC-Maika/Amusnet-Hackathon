@@ -43,7 +43,7 @@ namespace Amusnet.World
         public int burnMessPoints = 40;
         [Tooltip("Water needed for maximum temporary suppression of the flames.")]
         public float douseSeconds = 10f;
-        [SerializeField, Min(1f)] float villageSpreadSpeed = 3.5f;
+        [SerializeField, Min(1f)] float villageSpreadSpeed = 2.5f;
         [SerializeField, Min(.5f)] float houseSpreadDelay = 3.5f;
         [Tooltip("How long flying in the villager's face stalls their run to the cottage.")]
         public float stallSeconds = 1.2f;
