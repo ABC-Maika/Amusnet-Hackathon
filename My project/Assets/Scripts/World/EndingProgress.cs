@@ -22,8 +22,30 @@ namespace Amusnet.World
             PlayerPrefs.Save();
         }
 
+        const string TasksKey = "ending.tasks.done";
+
+        public static bool IsTaskDone(string id) => (";" + PlayerPrefs.GetString(TasksKey, "") + ";").Contains(";" + id + ";");
+
+        public static void MarkTaskDone(string id)
+        {
+            if (IsTaskDone(id)) return;
+            string s = PlayerPrefs.GetString(TasksKey, "");
+            PlayerPrefs.SetString(TasksKey, s.Length == 0 ? id : s + ";" + id);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Tsunami needs the four small endings first; the meteor is the grand finale after everything else.</summary>
+        public static bool Unlocked(string id)
+        {
+            bool small = IsDone(Fire) && IsDone(Earthquake) && IsDone(Goat) && IsDone(Chickens);
+            if (id == Tsunami) return small;
+            if (id == Meteor) return small && IsDone(Tsunami);
+            return true;
+        }
+
         public static void ResetAll()
         {
+            PlayerPrefs.DeleteKey(TasksKey);
             foreach (var id in new[] { Tsunami, Meteor, Fire, Earthquake, Goat, Chickens })
                 PlayerPrefs.DeleteKey(Key(id));
             PlayerPrefs.Save();

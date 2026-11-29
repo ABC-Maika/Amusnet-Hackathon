@@ -216,26 +216,22 @@ namespace Amusnet.World
                     break;
                 case Phase.ClimbingOut:
                     ReturnHome(girl);
+                    // Villagers attacked by the bees stay in the fountain: they do not climb back out.
                     float climb = Mathf.Clamp01(elapsed / .85f);
-                    foreach (Walker villager in villagers)
-                    {
-                        if (villager.jumpProgress >= 1f)
-                            MoveAcrossRim(villager, villager.poolSpot, villager.jumpStart, climb);
-                    }
                     if (climb >= 1f)
                         SetPhase(Phase.Returning);
                     break;
                 case Phase.Returning:
                     bool returned = ReturnHome(girl);
                     foreach (Walker villager in villagers)
-                        returned &= ReturnHome(villager, true);
+                        if (villager.jumpProgress < 1f) // those who jumped into the fountain stay there
+                            returned &= ReturnHome(villager, true);
                     if (returned)
                     {
                         foreach (Walker villager in villagers)
                         {
                             villager.dusted = false;
                             villager.atRim = false;
-                            villager.jumpProgress = 0f;
                             villager.horde = null;
                         }
                         rescuer = null;
