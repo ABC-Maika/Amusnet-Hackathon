@@ -115,16 +115,47 @@ namespace Amusnet.World
         private float houseImpactTime;
         private QuestStage stage;
 
+        private const string FlowerTask = "goat.flower", MutateTask = "goat.mutate";
+        private Butterfly.UI.TaskPanel postedTo;
+        private Butterfly.UI.TaskPanel panelSeen;
+
         private void Awake()
         {
+            // The goat ending was finished before (saved): the goat and the flower stay as they are.
+            if (EndingProgress.IsDone(EndingProgress.Goat)) { enabled = false; return; }
             laundry = GetComponent<GoatLaundryPreview>();
+            stage = QuestStage.Available; // open from the start, independent of the laundry
             originalScale = goat.localScale;
             goatParts = goat.GetComponentsInChildren<Renderer>();
             goatContact = new Bounds[goatParts.Length];
         }
 
+        private void Start()
+        {
+            if (!enabled) return;
+            var flowerColor = new Color(1f, .45f, .95f);
+            // Always shown, whatever the distance, so the flower is easy to find.
+            Butterfly.UI.TaskPointers.Add(() => this && isActiveAndEnabled && stage == QuestStage.Available
+                ? flowerBloom.position + Vector3.up * .6f : (Vector3?)null, flowerColor, always: true);
+            Butterfly.UI.TaskPointers.Add(() => this && isActiveAndEnabled && stage is QuestStage.WaitForRelease or QuestStage.Carrying
+                ? goat.TransformPoint(0f, 0.8f, 0f) : (Vector3?)null, new Color(.84f, .53f, 1f), always: true);
+        }
+
+        private void PostTasks()
+        {
+            var panel = Butterfly.UI.TaskPanel.Instance;
+            if (!panel || panel == postedTo || stage >= QuestStage.Growing) return;
+            // Wait a frame so the laundry task (posted in the goat's LateUpdate) is step 1 and these follow it.
+            if (panelSeen != panel) { panelSeen = panel; return; }
+            postedTo = panel;
+            Butterfly.UI.TaskPanel.Set(FlowerTask, "Find the glowing mutant flower and hold Space on it");
+            Butterfly.UI.TaskPanel.Set(MutateTask, "Hold Space next to the goat to mutate it");
+            if (stage is QuestStage.WaitForRelease or QuestStage.Carrying) Butterfly.UI.TaskPanel.Complete(FlowerTask);
+        }
+
         private void Update()
         {
+            PostTasks();
             if (cinematicCamera)
             {
                 var activeFlow = GameFlow.Instance;
@@ -146,6 +177,7 @@ namespace Amusnet.World
                     impactCollider = goat.gameObject.AddComponent<MutantGoatImpact>();
                     impactCollider.FitToGoat(goatParts);
                     stage = QuestStage.Mutated;
+                    EndingProgress.MarkDone(EndingProgress.Goat);
                 }
                 return;
             }
@@ -153,7 +185,8 @@ namespace Amusnet.World
             if (stage == QuestStage.Mutated)
                 return;
 
-            if (stage == QuestStage.Locked && laundry.LaundryChainCompleted)
+            // The flower is open from the start: it no longer depends on how the laundry went.
+            if (stage == QuestStage.Locked)
                 stage = QuestStage.Available;
 
             var flow = GameFlow.Instance;
@@ -179,6 +212,7 @@ namespace Amusnet.World
             {
                 case QuestStage.Available when pollen.IsEmitting && Within(emitter, flowerBloom.position, pickupRadius):
                     stage = QuestStage.WaitForRelease;
+                    Butterfly.UI.TaskPanel.Complete(FlowerTask);
                     break;
                 case QuestStage.WaitForRelease when !pollen.IsEmitting:
                     stage = QuestStage.Carrying;
@@ -195,6 +229,8 @@ namespace Amusnet.World
                 return;
 
             stage = QuestStage.Growing;
+            Butterfly.UI.TaskPanel.Complete(FlowerTask);
+            Butterfly.UI.TaskPanel.Complete(MutateTask);
             activeQuests[gameObject.scene] = this;
             PrepareCraterTerrain();
             FindLaunchableProps();
@@ -532,8 +568,58 @@ namespace Amusnet.World
         internal void FollowGround()
         {
             Vector3 position = goat.position;
-            if (TryGetOriginalGroundHeight(position, out float height))
-                goat.position = new Vector3(position.x, height, position.z);
+            if (!TryGetOriginalGroundHeight(position, out float height))
+                return;
+
+            // The mutant is huge: on a slope the hooves ahead of the root would sink into the hill, so stand on the
+            // highest ground under any hoof (the root is at foot level).
+            if (hooves != null)
+                foreach (Transform hoof in hooves)
+                    if (hoof && TryGetOriginalGroundHeight(hoof.position, out float underHoof))
+                        height = Mathf.Max(height, underHoof);
+            // Low props the terrain doesn't know about (log stacks, planks) are walked over, not sunk into.
+            float stepTop = height + 3f;
+            var hits = Physics.RaycastAll(new Vector3(position.x, stepTop + 1f, position.z), Vector3.down,
+                1f + 3f + 0.5f, ~0, QueryTriggerInteraction.Ignore);
+            foreach (RaycastHit hit in hits)
+            {
+                if (hit.transform.IsChildOf(goat) || hit.collider is TerrainCollider || hit.collider.GetComponentInParent<Destructible>())
+                    continue;
+                if (hit.point.y > height && hit.point.y <= stepTop)
+                    height = hit.point.y;
+            }
+            // Flat pads/slabs without colliders: walk on top of any low renderer whose footprint covers the goat.
+            foreach (Bounds pad in LowPads())
+            {
+                if (position.x < pad.min.x || position.x > pad.max.x || position.z < pad.min.z || position.z > pad.max.z)
+                    continue;
+                float top = pad.max.y;
+                if (top > height && top <= stepTop)
+                    height = top;
+            }
+            // Ease the height so stepping onto a ledge or crater lip doesn't snap the goat.
+            float y = Mathf.Abs(height - position.y) > 3f ? height : Mathf.MoveTowards(position.y, height, 8f * Time.deltaTime);
+            goat.position = new Vector3(position.x, Mathf.Max(y, height - 0.05f), position.z);
+        }
+
+        private List<Bounds> lowPads;
+
+        private List<Bounds> LowPads()
+        {
+            if (lowPads != null)
+                return lowPads;
+            lowPads = new List<Bounds>();
+            foreach (Renderer r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy || r is ParticleSystemRenderer || r is SkinnedMeshRenderer
+                    || r is TrailRenderer || r is LineRenderer || r.transform.IsChildOf(goat) || r.GetComponentInParent<Destructible>()
+                    || r.gameObject.scene != gameObject.scene)
+                    continue;
+                Bounds b = r.bounds;
+                if (b.size.y <= 3f && b.size.x >= 2f && b.size.z >= 2f && b.size.y < Mathf.Min(b.size.x, b.size.z))
+                    lowPads.Add(b);
+            }
+            return lowPads;
         }
 
         internal void StampSteps(int planted)
@@ -797,6 +883,8 @@ namespace Amusnet.World
             if (Event.current.type != EventType.Repaint || cinematicCamera ||
                 (GameFlow.Instance && !GameFlow.Instance.IsRunning))
                 return;
+            // The task panel already lists the goat tasks: this bar is only a fallback for scenes without it.
+            if (Butterfly.UI.TaskPanel.Instance != null) return;
 
             string message = stage switch
             {

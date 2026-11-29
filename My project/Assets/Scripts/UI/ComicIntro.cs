@@ -76,6 +76,7 @@ public sealed class ComicIntro : MonoBehaviour
     float openedAt;
     int current;
     bool ready, handingOff;
+    float openingFade;
     TerrainData trimmedTerrain;
     int trimX, trimZ;
     readonly List<int[,]> originalDetails = new();
@@ -120,13 +121,12 @@ public sealed class ComicIntro : MonoBehaviour
             monarchAnimator.SetFloat("FlightFlapRate", 1f);
         }
 
-        for (int i = 0; i < shots.Length; i++) shots[i].dialogue.gameObject.SetActive(i == 0);
         ShowShot(0);
         SetCurtain(1f);
         PoseShot(0f);
         controls.SetActive(true);
+        openedAt = Time.unscaledTime; // the scene setup above can hitch; start the clock only now
         ready = true;
-        GameFlow.PreloadGame(); // load Village while the story plays
     }
 
     static void GroundOn(Terrain terrain, Transform target, float offset = 0f)
@@ -215,7 +215,13 @@ public sealed class ComicIntro : MonoBehaviour
 
         float age = Time.unscaledTime - openedAt;
         PoseShot(age);
-        if (current == 0) SetCurtain(1f - Mathf.SmoothStep(0f, 1f, age / .75f));
+        if (openingFade < 1f)
+        {
+            // Clamp the step so a load hitch can't eat the fade, and start moving on the very first frame.
+            openingFade = Mathf.Min(1f, openingFade + Mathf.Min(Time.unscaledDeltaTime, 1f / 30f) / 1f);
+            SetCurtain((1f - openingFade) * (1f - openingFade));
+            if (openingFade >= 1f) GameFlow.PreloadGame(); // load Village while the story plays, after the fade
+        }
         if (age >= shots[current].duration) Next();
     }
 
@@ -233,11 +239,17 @@ public sealed class ComicIntro : MonoBehaviour
 
     void ShowShot(int index)
     {
-        shots[current].dialogue.gameObject.SetActive(false);
         current = index;
         openedAt = Time.unscaledTime;
-        shots[current].dialogue.alpha = 0f;
-        shots[current].dialogue.gameObject.SetActive(true);
+        // The scene stores each balloon under a shot container so it can be previewed in isolation.
+        for (int i = 0; i < shots.Length; i++)
+        {
+            CanvasGroup dialogue = shots[i].dialogue;
+            dialogue.transform.parent.gameObject.SetActive(i == index);
+            if (i != index) continue;
+            dialogue.gameObject.SetActive(true);
+            dialogue.alpha = 1f;
+        }
         SetCurtain(0f);
         bool last = current == shots.Length - 1;
         back.interactable = current > 0;
@@ -280,8 +292,6 @@ public sealed class ComicIntro : MonoBehaviour
         monarch.rotation = turning * Quaternion.Euler(0f, 0f, Mathf.Sin(turn * Mathf.PI) * 35f);
         if (monarchAnimator) monarchAnimator.SetFloat("FlightFlapRate", 1f + .65f * flight);
 
-        shot.dialogue.alpha = Mathf.SmoothStep(0f, 1f, (age - .33f) / .42f)
-            * (1f - Mathf.SmoothStep(0f, 1f, (age - shot.duration + .25f) / .25f));
     }
 
     public void BeginFlight()
@@ -298,23 +308,25 @@ public sealed class ComicIntro : MonoBehaviour
         float age = Time.unscaledTime - openedAt;
         float end = shots[current].duration;
         float finishFlight = Mathf.Clamp(end - age, 0f, 1.5f);
-        for (float t = 0f; t < finishFlight; t += Time.unscaledDeltaTime)
+        // The last half second fades to the game's cover colour; the game scene starts covered and fades out of it.
+        const float fadeOut = .5f;
+        float total = Mathf.Max(finishFlight, fadeOut);
+        transitionCurtain.color = new Color(.153f, .145f, .169f, 0f);
+        for (float t = 0f; t < total; t += Mathf.Min(Time.unscaledDeltaTime, 1f / 30f))
         {
-            PoseShot(Mathf.Lerp(age, end, t / finishFlight));
+            PoseShot(Mathf.Lerp(age, end, finishFlight > 0f ? Mathf.Min(1f, t / finishFlight) : 1f));
+            SetCurtain(Mathf.SmoothStep(0f, 1f, (t - (total - fadeOut)) / fadeOut));
             yield return null;
         }
-
-        for (float t = 0f; t < .45f; t += Time.unscaledDeltaTime)
-        {
-            PoseShot(end + t);
-            SetCurtain(Mathf.SmoothStep(0f, 1f, t / .45f));
-            yield return null;
-        }
-
-        // Black: load the game scene, which fades in from black with the swoop down to the player.
         SetCurtain(1f);
-        cutsceneCamera.enabled = false;
-        RestoreVillage();
+
+        // The cutscene camera stays on until the game scene replaces this one,
+        // so the last flight frame is what shows while it activates (no blank or backdrop frame).
+        // The player picks up exactly where the butterfly ended, flying the same way (toward the fountain).
+        Vector3 heading = flightExit.position - takeoffArc.position;
+        heading.y = 0f;
+        if (heading.sqrMagnitude > .0001f)
+            GameFlow.SetIntroPose(flightExit.position, Quaternion.LookRotation(heading).eulerAngles.y);
         GameFlow.EnterGame();
     }
 

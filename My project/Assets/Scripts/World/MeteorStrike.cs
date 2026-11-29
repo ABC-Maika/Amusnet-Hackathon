@@ -60,9 +60,12 @@ public class MeteorStrike : MonoBehaviour
     {
         var flow = GameFlow.Instance;
         if (flow == null || !flow.IsRunning || playing) return;
+        if (Amusnet.World.EndingProgress.IsDone(Amusnet.World.EndingProgress.Meteor)) return; // already seen: saved
+        if (!Amusnet.World.EndingProgress.Unlocked(Amusnet.World.EndingProgress.Meteor)) return; // the meteor is the grand finale, after every other ending
         if (DeathManager.Instance != null && DeathManager.Instance.IsDying) return; // the death camera owns the view
         var previous = flow.WinCinematic;
         flow.WinCinematic = Play;
+        Amusnet.World.EndingProgress.MarkDone(Amusnet.World.EndingProgress.Meteor);
         flow.Win();
         flow.WinCinematic = previous;
     }
@@ -164,7 +167,7 @@ public class MeteorStrike : MonoBehaviour
 
         // 2. Sky shot: the camera rides beside the meteorite as it dives towards the village below.
         // The roar is timed to land with the impact (skyShot + impactShot is about its length).
-        AudioManager.PlayFlat(SoundCue.Meteor, .7f);
+        AudioManager.PlayFlat(SoundCue.Meteor, .9f);
         float skyEnd = 0.7f;
         for (float t = 0f; t < skyShot; t += Time.deltaTime)
         {
@@ -207,7 +210,7 @@ public class MeteorStrike : MonoBehaviour
         foreach (var ps in meteor.GetComponentsInChildren<ParticleSystem>()) ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         Destroy(meteor.gameObject);
         overlay = new Color(1f, 0.95f, 0.85f, 1f);
-        AudioManager.Play(SoundCue.Thunder, center, .85f, .68f, 270f);
+        AudioManager.PlayFlat(SoundCue.MeteorImpact, 1f); // full volume, not distance-faded: the blast is huge
         yield return null;
         Explode(center, radius);
         shake = 4f;

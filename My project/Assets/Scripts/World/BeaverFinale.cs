@@ -118,6 +118,8 @@ namespace Amusnet.World
 
         void OnEnable()
         {
+            // The tsunami ending was already finished (saved): the dam stays shut.
+            if (EndingProgress.IsDone(EndingProgress.Tsunami)) { enabled = false; return; }
             Destructible.Collapsed += OnCollapsed;
             MeteorStrike.Impacted += OnMeteorImpact;
         }
@@ -219,7 +221,15 @@ namespace Amusnet.World
             // Only a bridge blown up during live play opens the border, not one the meteor ending flattens.
             var flow = GameFlow.Instance;
             if (flow != null && (flow.Current != GameFlow.State.Playing || flow.WinPending)) return;
-            if (phase == Phase.Closed && d.Type == Destructible.Kind.Bridge) StartCoroutine(OpenBorders());
+            // The tsunami is the last of the small endings: the dam holds until fire, earthquake, goat and chickens are done.
+            if (d.Type == Destructible.Kind.Bridge && !EndingProgress.Unlocked(EndingProgress.Tsunami)) return;
+            if (d.Type != Destructible.Kind.Bridge) return;
+            if (phase != Phase.Closed)
+            {
+                Debug.Log($"BeaverFinale: bridge '{d.name}' collapsed but the finale is already in phase {phase}.");
+                return;
+            }
+            StartCoroutine(OpenBorders());
         }
 
         // ---------------------------------------------------------------- Opening the border
@@ -238,7 +248,9 @@ namespace Amusnet.World
             var east = GameObject.Find("East");
             if (east) east.transform.position = new Vector3(mapMaxX + 1f, east.transform.position.y, east.transform.position.z);
 
-            BuildValley();
+            // A failure here must not leave the finale stuck in Opening (the tsunami would never start).
+            try { BuildValley(); }
+            catch (System.Exception e) { Debug.LogException(e, this); }
             HudNotice.Show("The mountains are moving! The way east is opening...", 5f);
             Sfx(rumbleClip);
 
@@ -490,7 +502,7 @@ namespace Amusnet.World
         // The butterfly can't swim: dipping into the flood (or the lake) ends the run on the game-over screen.
         void CheckDrown()
         {
-            if (Butterfly.Death.DeathManager.Invulnerable) return;
+            if (Butterfly.Death.DeathManager.Protected) return;
             var flow = GameFlow.Instance;
             if (flow == null || !flow.IsRunning) return;
             var player = FindAnyObjectByType<ButterflyController>();
@@ -500,6 +512,21 @@ namespace Amusnet.World
             BlastFx.Splash(new Vector3(p.x, p.y, p.z), 6f);
             GameHUD.Instance?.SetLoseText("Drowned!", "Butterflies can't swim. The flood took you.");
             flow.Lose();
+        }
+
+        /// <summary>A height at <paramref name="p"/> clear of the flood and the lake: p.y, or above the water if p is in it.</summary>
+        public static float DryHeightAt(Vector3 p)
+        {
+            float y = p.y;
+            foreach (var finale in FindObjectsByType<BeaverFinale>(FindObjectsSortMode.None))
+                foreach (var t in new[] { finale.flood, finale.lake })
+                {
+                    if (!t || !t.gameObject.activeInHierarchy || !t.TryGetComponent<Renderer>(out var r) || !r.enabled) continue;
+                    var b = r.bounds;
+                    if (p.x < b.min.x || p.x > b.max.x || p.z < b.min.z || p.z > b.max.z) continue;
+                    y = Mathf.Max(y, b.max.y + 1.5f);
+                }
+            return y;
         }
 
         static bool InWater(Transform t, Vector3 p)
@@ -705,6 +732,7 @@ namespace Amusnet.World
             Butterfly.Death.DeathManager.Invulnerable = false;
             if (rush) Destroy(rush.gameObject, 2f);
             phase = Phase.Flooded;
+            EndingProgress.MarkDone(EndingProgress.Tsunami);
             if (GameFlow.Instance != null) GameFlow.Instance.EndActivity(this);
         }
 

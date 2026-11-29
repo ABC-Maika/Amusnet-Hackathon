@@ -9,7 +9,7 @@ namespace Butterfly.Death
     /// Glue between the Sprint 4 systems (death, anger, allies) and the main game loop.
     ///  - MessManager score  -> AngerLevels.SetMess(score / goal) and GameHUD.SetMess
     ///  - RebelAnimal.AllyMess -> MessManager.AddMess (allies' chaos counts as mess)
-    ///  - DeathManager.DeathFinished -> GameFlow.Lose()
+    ///  - DeathManager.DeathFinished -> GameFlow.Lose(); GameFlow.Continuing -> DeathManager.Revive()
     ///  - PredatorMeter.Percent -> GameHUD.SetPredator
     ///  - MessManager goal reached -> GameFlow.Win(); messes score only while GameFlow.IsRunning
     ///  - AngerLevels tier x ButterflySwarm brood x RebelAnimal allies -> MessManager.Multiplier and the HUD
@@ -37,6 +37,7 @@ namespace Butterfly.Death
         {
             DeathManager.DeathStarted += OnDeathStarted;
             DeathManager.DeathFinished += OnDeathFinished;
+            GameFlow.Continuing += OnContinuing;
             RebelAnimal.AllyMess += OnAllyMess;
         }
 
@@ -44,6 +45,7 @@ namespace Butterfly.Death
         {
             DeathManager.DeathStarted -= OnDeathStarted;
             DeathManager.DeathFinished -= OnDeathFinished;
+            GameFlow.Continuing -= OnContinuing;
             RebelAnimal.AllyMess -= OnAllyMess;
             Unhook();
         }
@@ -111,6 +113,12 @@ namespace Butterfly.Death
             string who = string.IsNullOrEmpty(cause.displayName) ? "predator" : cause.displayName.ToLowerInvariant();
             if (cause.EatsVictim) GameHUD.Instance.SetLoseText("Eaten!", $"Swallowed by a {who}... and pooped out.");
             else GameHUD.Instance.SetLoseText("Caught!", $"The {who} got you. The rebellion will remember your flight.");
+        }
+
+        // Continue on the game-over screen: back to life, the run goes on.
+        static void OnContinuing()
+        {
+            if (DeathManager.Instance != null) DeathManager.Instance.Revive();
         }
 
         static void OnDeathFinished()

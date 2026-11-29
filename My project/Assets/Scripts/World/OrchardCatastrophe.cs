@@ -60,11 +60,14 @@ namespace Amusnet.World
         void Begin(Vector3 fallPoint)
         {
             active = this;
-            var go = GameObject.Find("Fountain");
+            var go = GameObject.Find("Village Fountain") ?? GameObject.Find("Fountain");
             fountain = go ? go.transform : null;
             from = fallPoint;
             basin = fountain ? fountain.Find("Basin") : null;
-            to = basin ? basin.position : fountain ? fountain.position : fallPoint + Vector3.right * 40f;
+            var stone = fountain ? fountain.Find("Stone") : null;
+            to = basin ? basin.position : stone && stone.TryGetComponent<Renderer>(out var stoneRenderer)
+                ? new Vector3(stoneRenderer.bounds.center.x, fountain.position.y, stoneRenderer.bounds.center.z)
+                : fountain ? fountain.position : fallPoint + Vector3.right * 40f;
             crackDirection = Vector3.ProjectOnPlane(to - from, Vector3.up).normalized;
             if (crackDirection == Vector3.zero) crackDirection = Vector3.right;
             cam = FindAnyObjectByType<ButterflyCamera>();
@@ -167,8 +170,8 @@ namespace Amusnet.World
             var unlit = Shader.Find("Universal Render Pipeline/Unlit");
             var materials = new[]
             {
-                Own(new Material(lit) { color = new Color(.31f, .31f, .33f) }),
-                Own(new Material(lit) { color = new Color(.16f, .17f, .20f) }),
+                Own(new Material(lit) { color = new Color(.22f, .16f, .105f) }),
+                Own(new Material(lit) { color = new Color(.125f, .091f, .071f) }),
                 Own(new Material(unlit) { color = new Color(.027f, .039f, .065f) })
             };
 
@@ -283,12 +286,12 @@ namespace Amusnet.World
                         width += 1.2f * age * Mathf.SmoothStep(1f, 0f, distance / 8f);
                     }
                     float ridge = Mathf.Lerp(.055f, .24f, edge[i]) * age * scale;
-                    AddVertex(point, -width * (1.1f + edge[i]), .045f);
+                    AddVertex(point, -width * (1.02f + .45f * edge[i]), .015f);
                     AddVertex(point, -width * .64f, .065f + ridge);
                     AddVertex(point, -width * .38f, .026f);
                     AddVertex(point, width * .42f, .026f);
                     AddVertex(point, width * .66f, .065f + ridge * .83f);
-                    AddVertex(point, width * (1.23f + (1f - edge[i]) * .65f), .045f);
+                    AddVertex(point, width * (1.03f + (1f - edge[i]) * .45f), .015f);
                     last = point;
                 }
 
@@ -381,9 +384,26 @@ namespace Amusnet.World
                 halves[i].rotation = Quaternion.LookRotation(Vector3.Cross(dir, Vector3.up) * (i == 0 ? 1f : -1f) * -1f, Vector3.up);
                 // LookRotation(forward = +Z). Make +X match the crack for half 0, flipped for half 1.
             }
-            // Build halves from the original pieces.
+            var stone = fountain.Find("Stone");
+            if (stone && stone.TryGetComponent<MeshFilter>(out var stoneFilter) &&
+                stone.TryGetComponent<MeshRenderer>(out var stoneRenderer) &&
+                stoneFilter.sharedMesh && stoneFilter.sharedMesh.isReadable)
+            {
+                // The Village prefab uses one continuous stone mesh. Slice its actual geometry and stop its water FX.
+                for (int i = 0; i < halves.Length; i++)
+                {
+                    Transform half = halves[i];
+                    var mesh = Own(SliceStone(stoneFilter, half));
+                    half.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    half.gameObject.AddComponent<MeshRenderer>().sharedMaterials = stoneRenderer.sharedMaterials;
+                }
+                fountain.gameObject.SetActive(false);
+            }
+
+            // The older orchard setup uses separate primitive pieces.
             foreach (var part in fountain.GetComponentsInChildren<Transform>(true))
             {
+                if (!fountain.gameObject.activeSelf) break;
                 if (System.Array.IndexOf(PartNames, part.name) < 0) continue;
                 var mr = part.GetComponent<MeshRenderer>();
                 if (!mr) continue;
@@ -401,6 +421,18 @@ namespace Amusnet.World
                 part.gameObject.SetActive(false);
             }
 
+            if (halves[0].childCount == 0 && !halves[0].GetComponent<MeshFilter>())
+            {
+                // The fountain prefab has no named basin parts to halve: it sinks into the opening ground instead.
+                Vector3 rest = fountain.position;
+                for (float t = 0f; t < 3f; t += Time.deltaTime)
+                {
+                    fountain.position = rest + Vector3.down * (1.2f * Mathf.SmoothStep(0f, 1f, t / 3f));
+                    yield return null;
+                }
+                yield break;
+            }
+
             Vector3[] start = { halves[0].position, halves[1].position };
             for (float t = 0f; t < 3f; t += Time.deltaTime)
             {
@@ -410,7 +442,7 @@ namespace Amusnet.World
                     Vector3 away = halves[i].forward;
                     halves[i].position = start[i] + away * (1.6f * f) + Vector3.down * (0.18f * f);
                     // Tilt away from the gap around the crack axis.
-                    halves[i].rotation = Quaternion.AngleAxis(-14f * f, Vector3.Cross(Vector3.up, away).normalized) *
+                    halves[i].rotation = Quaternion.AngleAxis(14f * f, Vector3.Cross(Vector3.up, away).normalized) *
                         Quaternion.LookRotation(away, Vector3.up);
                     halves[i].position += new Vector3(Mathf.Sin(t * 60f), 0f, Mathf.Cos(t * 47f)) * 0.03f * (1f - f);
                 }
@@ -420,7 +452,134 @@ namespace Amusnet.World
             {
                 Vector3 away = Vector3.Cross(Vector3.up, dir) * (i == 0 ? 1f : -1f);
                 halves[i].SetPositionAndRotation(start[i] + away * 1.6f + Vector3.down * .18f,
-                    Quaternion.AngleAxis(-14f, Vector3.Cross(Vector3.up, away)) * Quaternion.LookRotation(away));
+                    Quaternion.AngleAxis(14f, Vector3.Cross(Vector3.up, away)) * Quaternion.LookRotation(away));
+                if (halves[i].TryGetComponent<MeshFilter>(out var halfFilter))
+                    halves[i].gameObject.AddComponent<MeshCollider>().sharedMesh = halfFilter.sharedMesh;
+            }
+        }
+
+        readonly struct CutVertex
+        {
+            public readonly Vector3 position, normal;
+            public readonly Vector2 uv;
+            public CutVertex(Vector3 position, Vector3 normal, Vector2 uv)
+            {
+                this.position = position;
+                this.normal = normal;
+                this.uv = uv;
+            }
+        }
+
+        static Mesh SliceStone(MeshFilter source, Transform half)
+        {
+            var original = source.sharedMesh;
+            var positions = original.vertices;
+            var normals = original.normals;
+            var uvs = original.uv;
+            Matrix4x4 toHalf = half.worldToLocalMatrix * source.transform.localToWorldMatrix;
+            Matrix4x4 normalMatrix = toHalf.inverse.transpose;
+            var sourceVertices = new CutVertex[positions.Length];
+            for (int i = 0; i < positions.Length; i++)
+                sourceVertices[i] = new CutVertex(toHalf.MultiplyPoint3x4(positions[i]),
+                    normals.Length == positions.Length ? normalMatrix.MultiplyVector(normals[i]).normalized : Vector3.up,
+                    uvs.Length == positions.Length ? uvs[i] : Vector2.zero);
+
+            var clipped = new List<CutVertex>(4);
+            var vertices = new List<Vector3>();
+            var resultNormals = new List<Vector3>();
+            var resultUvs = new List<Vector2>();
+            var cuts = new List<(Vector3 low, Vector3 high)>();
+            var triangles = new List<int>[original.subMeshCount];
+            for (int submesh = 0; submesh < triangles.Length; submesh++)
+            {
+                var indices = original.GetTriangles(submesh);
+                var output = triangles[submesh] = new List<int>();
+                for (int face = 0; face < indices.Length; face += 3)
+                {
+                    clipped.Clear();
+                    Vector3 firstCut = default;
+                    int crossings = 0;
+                    CutVertex previous = sourceVertices[indices[face + 2]];
+                    for (int edge = 0; edge < 3; edge++)
+                    {
+                        CutVertex current = sourceVertices[indices[face + edge]];
+                        if ((previous.position.z < 0f) != (current.position.z < 0f))
+                        {
+                            float t = previous.position.z / (previous.position.z - current.position.z);
+                            Vector3 point = Vector3.Lerp(previous.position, current.position, t);
+                            point.z = 0f;
+                            clipped.Add(new CutVertex(point,
+                                Vector3.Lerp(previous.normal, current.normal, t).normalized, Vector2.Lerp(previous.uv, current.uv, t)));
+                            if (crossings++ == 0) firstCut = point;
+                            else if (Mathf.Abs(firstCut.y - point.y) > .0001f)
+                                cuts.Add(firstCut.y < point.y ? (firstCut, point) : (point, firstCut));
+                        }
+                        if (current.position.z >= 0f) clipped.Add(current);
+                        previous = current;
+                    }
+                    if (clipped.Count < 3) continue;
+                    int first = vertices.Count;
+                    foreach (CutVertex vertex in clipped)
+                    {
+                        vertices.Add(vertex.position);
+                        resultNormals.Add(vertex.normal);
+                        resultUvs.Add(vertex.uv);
+                    }
+                    for (int corner = 1; corner < clipped.Count - 1; corner++)
+                    {
+                        output.Add(first);
+                        output.Add(first + corner);
+                        output.Add(first + corner + 1);
+                    }
+                }
+            }
+            AddStoneCutFace(cuts, vertices, resultNormals, resultUvs, triangles[0]);
+            var mesh = new Mesh { name = "Split fountain stone", subMeshCount = triangles.Length,
+                indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(resultNormals);
+            mesh.SetUVs(0, resultUvs);
+            for (int i = 0; i < triangles.Length; i++) mesh.SetTriangles(triangles[i], i);
+            return mesh;
+        }
+
+        static void AddStoneCutFace(List<(Vector3 low, Vector3 high)> cuts, List<Vector3> vertices,
+            List<Vector3> normals, List<Vector2> uv, List<int> triangles)
+        {
+            // Fill pairs of crossings per band so the basin's open bowl stays hollow.
+            var levels = new List<float>(cuts.Count * 2);
+            foreach (var (low, high) in cuts) { levels.Add(low.y); levels.Add(high.y); }
+            levels.Sort();
+            var spans = new List<(float left, float right)>();
+            for (int i = 1; i < levels.Count; i++)
+            {
+                float bottom = levels[i - 1], top = levels[i];
+                if (top - bottom < .0001f) continue;
+                float middle = (bottom + top) * .5f;
+                spans.Clear();
+                foreach (var (low, high) in cuts)
+                    if (middle > low.y && middle < high.y)
+                        spans.Add((Mathf.Lerp(low.x, high.x, Mathf.InverseLerp(low.y, high.y, bottom)),
+                            Mathf.Lerp(low.x, high.x, Mathf.InverseLerp(low.y, high.y, top))));
+                spans.Sort((a, b) => (a.left + a.right).CompareTo(b.left + b.right));
+                for (int pair = 1; pair < spans.Count; pair += 2)
+                {
+                    var a = spans[pair - 1];
+                    var b = spans[pair];
+                    if (Mathf.Abs(a.left + a.right - b.left - b.right) < .0001f) continue;
+                    int first = vertices.Count;
+                    vertices.Add(new Vector3(a.left, bottom, 0f));
+                    vertices.Add(new Vector3(b.left, bottom, 0f));
+                    vertices.Add(new Vector3(b.right, top, 0f));
+                    vertices.Add(new Vector3(a.right, top, 0f));
+                    for (int n = first; n < first + 4; n++)
+                    {
+                        normals.Add(Vector3.back);
+                        uv.Add(new Vector2(vertices[n].x, vertices[n].y));
+                    }
+                    triangles.Add(first); triangles.Add(first + 1); triangles.Add(first + 2);
+                    triangles.Add(first); triangles.Add(first + 2); triangles.Add(first + 3);
+                }
             }
         }
 

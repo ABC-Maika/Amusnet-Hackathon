@@ -74,6 +74,7 @@ namespace Amusnet.World
         [SerializeField] Transform camp, villager, head, bucket, flames, spit;
         [SerializeField] Transform home, bucketHome, houseApproach, ignition, roof;
         [SerializeField] Transform groundFire, houseFlameRoot;
+        [SerializeField] VillageFireSpread villageFire;
         [SerializeField] TextMesh bubble;
         [SerializeField] Animator animator;
         [SerializeField] CampfireChair chair;
@@ -140,6 +141,8 @@ namespace Amusnet.World
 
         void Start()
         {
+            // Finished before (saved): the scenario will not run again.
+            if (EndingProgress.IsDone(EndingProgress.Fire)) { enabled = false; return; }
             cam = Camera.main;
             campAudio = AudioManager.StartLoop(SoundCue.Fire, camp, 15f);
             houseAudio = AudioManager.StartLoop(SoundCue.Fire, roof, 24f);
@@ -374,7 +377,7 @@ namespace Amusnet.World
                 Ground(h.t);
             }
             douse += rate * dt;
-            if (douse >= douseSeconds) PutOut();
+            // The villager can slow the fire but never wins: the cottage always burns down.
         }
 
         void Throw(Helper h)
@@ -444,7 +447,7 @@ namespace Amusnet.World
                 {
                     douse += dt;
                     Play("Watch");
-                    if (douse >= douseSeconds) { PutOut(); return; }
+                    douse = Mathf.Min(douse, douseSeconds * 0.9f); // slows the flames, never puts them out
                 }
             }
             else FaceTarget(villager, houseTop);
@@ -487,6 +490,8 @@ namespace Amusnet.World
             TintHouse(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.30f, 0.95f, intensity)));
             TaskPanel.Progress(EmberTask, Mathf.FloorToInt(burned));
             fallbackLine = $"The cottage is burning {Mathf.FloorToInt(burned)}/{Mathf.CeilToInt(burnSeconds)}";
+            // Burning planks start flying out of the cottage and set the rest of the village alight.
+            if (villageFire && burned >= burnSeconds * 0.35f) villageFire.Begin(Vector3.Lerp(ignitionPoint, houseTop, 0.8f));
             if (burned >= burnSeconds) Burn();
         }
 
@@ -508,6 +513,7 @@ namespace Amusnet.World
             if (carryingBucket) { bucket.position = bucketSpot + Vector3.up * 0.22f; carryingBucket = false; }
             // The scenario ends here.
             phase = Phase.Saved; phaseTime = 0f;
+            EndingProgress.MarkDone(EndingProgress.Fire);
         }
 
         // After the mission: the villager walks to his cottage, stands beside it and cries.
@@ -657,6 +663,7 @@ namespace Amusnet.World
         {
             ClearGroundFire();
             phase = Phase.Burned;
+            if (!villageFire) EndingProgress.MarkDone(EndingProgress.Fire); // with the village fire, the ending completes when every house burns
             Say("Noooo!", new Color(1f, 0.35f, 0.25f), 4f);
             TaskPanel.Complete(EmberTask);
             fallbackLine = "";

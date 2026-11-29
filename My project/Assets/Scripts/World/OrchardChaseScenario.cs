@@ -81,9 +81,18 @@ namespace Amusnet.World
 
         void Start()
         {
+            // Finished before (saved): the old man stays on his ladder.
+            if (EndingProgress.IsDone(EndingProgress.Earthquake)) { enabled = false; return; }
             orchardRoot = GameObject.Find("7 Orchard")?.transform;
             Vector3 centre = orchardRoot ? OrchardCentre() : transform.position;
             tree = orchardRoot ? NearestChild(orchardRoot, centre) : null;
+            // The picker stands on a ladder against this tree: the mutant goat (or TNT) must not flatten it.
+            if (tree)
+            {
+                foreach (var d in tree.GetComponentsInChildren<Amusnet.Mess.Destructible>(true)) d.Indestructible = true;
+                var parent = tree.GetComponentInParent<Amusnet.Mess.Destructible>();
+                if (parent && parent.transform != orchardRoot) parent.Indestructible = true;
+            }
             Vector3 treePos = tree ? tree.position : centre;
 
             cam = Camera.main;
@@ -116,6 +125,7 @@ namespace Amusnet.World
             }
 
             basket = ladder.Find("Apple Basket");
+            villager.localScale = Vector3.Scale(villager.localScale, new Vector3(1.12f, 1f, 1.10f));
             if (!villager.TryGetComponent<CapsuleCollider>(out _))
             {
                 var body = villager.gameObject.AddComponent<CapsuleCollider>();
@@ -318,7 +328,8 @@ namespace Amusnet.World
         // Shared by every way the old man can lose his footing: bird clip, horse through the ladder, or distraction.
         void BeginFall()
         {
-            if (phase != Phase.Picking) return;
+            if (!enabled || phase != Phase.Picking) return;
+            EndingProgress.MarkDone(EndingProgress.Earthquake);
             if (pickedApple) pickedApple.gameObject.SetActive(false);
             Say("Whoa!", Color.yellow, 2f);
             TaskPanel.Complete(StartleTask);

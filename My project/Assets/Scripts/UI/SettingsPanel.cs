@@ -10,7 +10,7 @@ public sealed class SettingsPanel
 
     readonly List<Action> refreshers = new();
 
-    static readonly string[] Tabs = { "Audio", "Controls", "General" };
+    static readonly string[] Tabs = { "General", "Audio", "Controls" };
 
     readonly VisualElement root;
 
