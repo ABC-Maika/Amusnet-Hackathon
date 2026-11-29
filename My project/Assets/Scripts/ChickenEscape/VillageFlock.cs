@@ -295,7 +295,10 @@ namespace Amusnet.ChickenEscape
         {
             if (!guiding) return;
             if (fedCount == hens.Count)
+            {
+                Amusnet.World.EndingProgress.MarkDone(Amusnet.World.EndingProgress.Chickens);
                 SetTask("", false);
+            }
             else if (sentToFeed)
                 SetTask($"Detox wheat  ·  {fedCount}/{hens.Count} hens fed", true);
             else
