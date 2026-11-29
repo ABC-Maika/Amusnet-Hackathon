@@ -883,6 +883,8 @@ namespace Amusnet.World
             if (Event.current.type != EventType.Repaint || cinematicCamera ||
                 (GameFlow.Instance && !GameFlow.Instance.IsRunning))
                 return;
+            // The task panel already lists the goat tasks: this bar is only a fallback for scenes without it.
+            if (Butterfly.UI.TaskPanel.Instance != null) return;
 
             string message = stage switch
             {

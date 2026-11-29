@@ -122,8 +122,7 @@ public sealed class ButterflyPollenEffects : MonoBehaviour
                 radial * Random.Range(.43f, 1.65f) + Vector3.up * Random.Range(.85f, 2.38f),
                 Random.Range(.048f, .092f), Random.Range(.70f, 1.48f), i % 3 == 0 ? pollenGold : flowerGlints);
         }
-        Emit(flowerRing, position + Vector3.up * .06f, Vector3.zero, 2.35f, .88f, flowerHalo);
-        Emit(flowerRing, position + Vector3.up * .31f, Vector3.up * .12f, 1.62f, 1.15f, flowerHalo * new Color(1f, 1f, 1f, .6f));
+        // The flat landing halo under the butterfly was removed (it read as a stray white object).
     }
 
     Vector3 TrailOrigin => transform.position + Vector3.up * .19f - transform.forward * .4f;
